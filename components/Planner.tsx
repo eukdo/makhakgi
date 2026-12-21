@@ -45,7 +45,9 @@ import {ChangeSection,SectionSelect,useSections} from "./SectionSelect";
 import { LiveCourseInfo, SyllabusButton } from "./Syllabus";
 import { Week } from "./TimePlan";
 import { PasteButton, ReviewPaste, TagChips } from "./ReviewTags";
-import { videoInfo } from "@/lib/course-tags";
+import { InstructorReviews } from "./InstructorReviews";
+import { instructors, instructorOf, tagsFor, supportsTeachers } from "@/lib/instructors";
+import { videoInfo, type CourseTags } from "@/lib/course-tags";
 import { departmentOf, programFor } from "@/lib/schools/yonsei/programs";
 import { crossCredits } from "@/lib/schools/yonsei/program-designations";
 import { schoolOf } from "@/lib/schools";
@@ -401,7 +403,7 @@ export function Planner({
                     >
                       <GripVertical className="muted" size={15} />
                       <span>
-                        {c.name} <TagChips code={c.code} tags={d.reviewTags?.[c.code]} />
+                        {c.name} {instructorOf(c.meeting)} <TagChips code={c.code} tags={tagsFor(d, c.code, c.meeting)} />
                         <small className="muted block">
                           {c.code} · {c.category} · {c.credits}학점
                         </small>
@@ -751,22 +753,25 @@ export function Explore({
   const [style, setStyle] = useState<string[]>([]);
   const [paste, setPaste] = useState<Subject | null>();
   const tagged = d.reviewTags ?? {};
-  const styles: Record<string, (code: string) => boolean> = {
-    꿀강: (code) => !!tagged[code]?.honey,
-    명강: (code) => !!tagged[code]?.great,
-    동강: (code) => videoInfo(code).full,
-    "동강 포함": (code) => {
+  const styles: Record<string, (code: string, t?: CourseTags) => boolean> = {
+    꿀강: (code, t) => !!t?.honey,
+    명강: (code, t) => !!t?.great,
+    동강: (code, t) => videoInfo(code).full,
+    "동강 포함": (code, t) => {
       const v = videoInfo(code);
-      return v.full || v.blended || !!tagged[code]?.video;
+      return v.full || v.blended || !!t?.video;
     },
-    "과제 없음": (code) => tagged[code]?.homework === "없음",
-    "팀플 없음": (code) => tagged[code]?.team === "없음",
-    "출석 체크 없음": (code) => tagged[code]?.attendance === "반영안함",
-    "시험 한 번 이하": (code) =>
-      tagged[code]?.exams === "없음" || tagged[code]?.exams === "한 번",
-    "학점 너그러움": (code) => tagged[code]?.grading === "너그러움",
-    "강의평 태그 있음": (code) => !!tagged[code],
+    "과제 없음": (code, t) => t?.homework === "없음",
+    "팀플 없음": (code, t) => t?.team === "없음",
+    "출석 체크 없음": (code, t) => t?.attendance === "반영안함",
+    "시험 한 번 이하": (code, t) =>
+      t?.exams === "없음" || t?.exams === "한 번",
+    "학점 너그러움": (code, t) => t?.grading === "너그러움",
+    "강의평 태그 있음": (code, t) => !!t,
   };
+  const reviewsFor = (code: string) => [tagged[code], ...Object.values(d.instructorTags?.[code] ?? {})];
+  const teacherQuery = q.replace(/\s+/g, "").toLowerCase();
+  const teacherMatches = (name: string) => name.replace(/\s+/g, "").toLowerCase().includes(teacherQuery);
   const rank = useMemo(
     () =>
       field
@@ -807,13 +812,15 @@ export function Explore({
   const visible = (c: Subject) =>
     offeredTerms(c.code).size > 0 && (!area || c.area === area);
   const subjects = directory.map(hit => hit.c).filter(visible);
-  const hits = useMemo(
-    () =>
-      q.trim()
-        ? searchSubjects(normalCode(q), selectedYear, catalogFor(d.profile))
-        : directory,
-    [d.profile, q, selectedYear, directory],
-  );
+  const hits = useMemo(() => {
+    if (!q.trim()) return directory;
+    const results = searchSubjects(normalCode(q), selectedYear, catalogFor(d.profile));
+    const found = new Set(results.map(h => h.key));
+    const query = q.replace(/\s+/g, "").toLowerCase();
+    return results.concat(directory.filter(({c}) => !found.has(c.code) &&
+      instructors(c.code, d.instructorTags?.[c.code]).some(row =>
+        row.name.replace(/\s+/g, "").toLowerCase().includes(query))).map(hit => ({ ...hit, score: 0 })));
+  }, [q, selectedYear, directory, d.profile, d.instructorTags]);
   const regular = new Set(catalog.map(c => c.code));
   const matched = new Map(hits.map(hit => [hit.key, hit]));
   const taken = new Set(
@@ -837,7 +844,9 @@ export function Explore({
       (!term ||
         offeredTerms(c.code).has("2027-" + term)) &&
       (!dept || disciplines(c) === dept) &&
-      style.every((k) => !!c.code && styles[k]?.(c.code)),
+      (!style.length || (matched.get(c.code)?.score === 0
+        ? instructors(c.code, d.instructorTags?.[c.code]).filter(r => teacherMatches(r.name)).map(r => r.tags)
+        : reviewsFor(c.code)).some(t => style.every(k => styles[k]?.(c.code, t)))),
   );
   if (q.trim() || rank)
     rows.sort((a, b) => {
@@ -953,7 +962,7 @@ export function Explore({
               >
                 {key}{" "}
                 <span>
-                  {subjects.filter((c) => !!c.code && check(c.code)).length}
+                  {subjects.filter((c) => !!c.code && reviewsFor(c.code).some(t => check(c.code, t))).length}
                 </span>
               </button>
             );
@@ -964,7 +973,7 @@ export function Explore({
             <Search size={16} />
             <input
               aria-label="과목명 또는 학정번호 검색"
-              placeholder="전 학과·교양 과목명, 이전 이름, 학정번호"
+              placeholder="과목명, 학정번호, 교수 이름"
               value={q}
               onChange={(e) => {
                 showMore(40);
@@ -1274,13 +1283,13 @@ export function Explore({
                   {c.code && school?.features.syllabus && (
                     <SyllabusButton code={c.code} />
                   )}
-                  {c.code && (
+                  {c.code && (!supportsTeachers(c.code) || tagged[c.code]) && (
                     <button
                       type="button"
                       className="catalog-link"
                       onClick={() => setPaste(c)}
                     >
-                      {tagged[c.code] ? "강의평 태그 수정" : "강의평 붙여넣기"}
+                      {supportsTeachers(c.code) ? "교수 미지정 태그" : tagged[c.code] ? "강의평 태그 수정" : "강의평 붙여넣기"}
                     </button>
                   )}
                   {ref?.aiName && (
@@ -1306,6 +1315,7 @@ export function Explore({
                       : (reason || c.area) + " 관련"}
                   </small>
                 )}
+                {supportsTeachers(c.code) && <InstructorReviews key={c.code} data={d} course={c} save={save} />}
                 {options && c.code && (
                   <SectionSelect {...options} choose={choice=>selectSection(c.code,choice?.meeting.section)}/>
                 )}

@@ -22,7 +22,7 @@ import "./review-tags.css";
 
 export function TagChips({ code, tags }: { code: string; tags?: CourseTags }) {
   const chips = chipsFor(tags, videoInfo(code));
-  if (!chips.length) return null;
+  if (!chips.length && tags?.rating == null) return null;
   return (
     <span className="tag-chips">
       {chips.map((c) => (
@@ -37,7 +37,7 @@ export function TagChips({ code, tags }: { code: string; tags?: CourseTags }) {
   );
 }
 
-const fields = [
+export const fields = [
   ["homework", "과제", homeworkLevels],
   ["team", "조모임·팀플", teamLevels],
   ["grading", "학점 비율", gradingLevels],

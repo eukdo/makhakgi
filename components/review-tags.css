@@ -103,3 +103,59 @@
 [data-theme="dark"] .tag-filters button[aria-pressed="true"] {
   color: var(--bg);
 }
+
+.teacher-reviews {
+  margin-top: 8px;
+  max-width: min(100%, 760px);
+  min-width: 0;
+  font-size: 13px;
+}
+.teacher-reviews summary { cursor: pointer; color: var(--tag); font-weight: 650; }
+.teacher-reviews summary span { margin: 0 8px; font-weight: 500; }
+.teacher-reviews small { color: var(--muted); font-weight: 400; }
+.teacher-reviews[open] > .row { margin: 10px 0; gap: 14px; }
+.teacher-scroll { overflow-x: auto; max-width: min(100%, 70vw); }
+.teacher-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.teacher-scroll th, .teacher-scroll td {
+  white-space: nowrap; text-align: center; padding: 7px;
+  border-bottom: 1px solid var(--line);
+}
+.teacher-scroll th:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); }
+.teacher-scroll small { display: block; }
+.teacher-editor textarea { min-height: 75px; resize: none; border-style: dashed; }
+.teacher-editor summary { cursor: pointer; color: var(--tag); font-weight: 600; }
+.teacher-editor .review-fields { margin: 12px 0; }
+.teacher-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.teacher-preview:empty { display: none; }
+.teacher-preview span { border-radius: var(--r-pill); padding: 4px 9px; background: color-mix(in srgb, var(--tag) 9%, transparent); color: var(--tag); font-size: 13px; }
+.teacher-reviews summary small { margin-left: 6px; }
+.teacher-scroll { max-height: 300px; }
+.teacher-scroll thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.teacher-scroll thead th:first-child { z-index: 2; }
+@media (max-width: 600px) {
+  .teacher-scroll { max-width: min(100%, 76vw); }
+  .teacher-reviews summary small { margin: 3px 0; }
+}
+@media (max-width: 700px) {
+  .teacher-scroll thead { display: none; }
+  .teacher-scroll table, .teacher-scroll tbody { display: block; }
+  .teacher-scroll tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .teacher-scroll th:first-child, .teacher-scroll td {
+    position: static;
+    text-align: left;
+    padding: 4px 2px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border: none;
+  }
+  .teacher-scroll .teacher-edit { grid-column: 3; grid-row: 1; text-align: right; }
+  .teacher-edit button { min-width: 45px; min-height: 32px; }
+  .teacher-scroll .teacher-rating { grid-column: 2; grid-row: 1; text-align: center; }
+  .teacher-scroll .teacher-stat[data-empty=true] { display: none; }
+  .teacher-stat::before { display: block; content: attr(data-label); color: var(--muted); font-size: 11px; }
+}

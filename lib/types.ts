@@ -79,6 +79,7 @@ export type Data = {
   active: string;
   target: number;
   /** 강의평 붙여넣기로 만든 과목 태그, 학정번호별. */
+  instructorTags?: Record<string, Record<string, import("./course-tags").CourseTags>>;
   reviewTags?: Record<string, import("./course-tags").CourseTags>;
 };
 export type Result = {

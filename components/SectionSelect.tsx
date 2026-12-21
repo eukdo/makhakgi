@@ -5,6 +5,7 @@ import {normalCode} from "@/lib/import";
 import {offeredTerms,scheduleFor,sectionChoices,type Meeting} from "@/lib/timetable";
 import {useNoticeFeed} from "./TimePlan";
 import {modeLabel,sectionMode} from "@/lib/course-tags";
+import {instructorOf} from "@/lib/instructors";
 import {SyllabusButton} from "./Syllabus";
 import "./section-select.css";
 
@@ -30,7 +31,7 @@ export function SectionSelect({choices,code,credits,selected,choose,simulation,t
     return <small className="section-empty muted">{emptyNote(code,term)}</small>;
   const first=choices[0]?.meeting;
   const available=choices.filter(x=>!x.conflict && (credits<0 || x.credits===credits));
-  const label=(m:Meeting)=>{const mode=sectionMode(m.sourceTerm,m.section);return m.section+" · "+m.time+" · "+m.campus+(mode&&mode!=="A1"?" · "+modeLabel[mode]:"");};
+  const label=(m:Meeting)=>{const mode=sectionMode(m.sourceTerm,m.section);return m.section+(instructorOf(m) ? " · "+instructorOf(m) : "")+" · "+m.time+" · "+m.campus+(mode&&mode!=="A1"?" · "+modeLabel[mode]:"");};
   return <label className="section-choice">
     <span>분반 선택 · {simulation && first ? first.sourceTerm+" 기준 모의" : first?.source ?? "해당 학기"} · {available.length}/{choices.length}개 선택 가능</span>
     <select aria-label={code+" 분반 선택"} value={selected?.section ?? ""} onChange={e=>{
