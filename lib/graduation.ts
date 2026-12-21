@@ -1,10 +1,10 @@
 // 졸업 체크리스트: 학점 요건은 졸업요건 엔진 결과를 그대로 쓰고, 그 밖의
 // 졸업 절차(종합설계, 설계학점, 영어 성적, 졸업신청, 심사 결과, 학위수여식)를
 // 한 화면에 모은다. 날짜는 예년 학사 일정 기준이고 공지로 확인하게 한다.
-import { evaluate } from "./engine";
+import { effectiveCourses, evaluate } from "./engine";
 import type { Notice } from "./notices";
 import { nextDeadline, seoulToday } from "./notices";
-import type { Course, Data, Result } from "./types";
+import { termKey, type Course, type Data, type Result } from "./types";
 
 /** 졸업 예정 시기: "2027-02" 또는 "2027-08". */
 export type GradTerm = `${number}-${"02" | "08"}`;
@@ -29,9 +29,6 @@ export type Step = {
 
 export const PORTAL = "https://portal.yonsei.ac.kr/";
 const DESIGN = ["EEE4610", "ENG4005"];
-const passed = (c: Course) =>
-  !["F", "NP", "U", "W", "이수 중", "계획"].includes(c.grade);
-
 /** 다가오는 졸업 시기 후보: 오늘 이후의 2월·8월 세 번. */
 export function gradTerms(today = seoulToday()): GradTerm[] {
   const [y, m] = today.split("-").map(Number);
@@ -96,7 +93,11 @@ export function gradSteps(data: Data, state: GradState): Step[] {
   const results = evaluate(data.profile, data.courses);
   const credits = creditSummary(results);
   const chapel = results.find((r) => r.id === "chapel");
-  const design = data.courses.find((c) => DESIGN.includes(c.code));
+  const records = effectiveCourses(data.profile, data.courses);
+  const isDesign = (c: Course) => DESIGN.includes(records.code(c));
+  const byNewest = (a: Course, b: Course) => termKey(b) - termKey(a);
+  const completed = records.passed.filter(isDesign).sort(byNewest)[0];
+  const design = completed ?? data.courses.filter(isDesign).sort(byNewest)[0];
   const exp = englishExpiry(state.english);
   return [
     {
@@ -118,9 +119,9 @@ export function gradSteps(data: Data, state: GradState): Step[] {
       id: "design",
       title: "종합설계 (졸업 작품)",
       detail: design
-        ? `${design.name} ${design.year}년 ${design.term} · ${design.grade}`
+        ? `${design.name} ${design.year}년 ${design.term} · ${design.grade}${design.accepted === false ? " (미인정)" : ""}`
         : "전기전자공학부는 별도 졸업논문 대신 전공필수 '전기전자종합설계(EEE4610)'를 들어요. AIM캡스톤디자인(ENG4005)으로 대체할 수 있어요.",
-      auto: !!design && passed(design),
+      auto: !!completed,
     },
     {
       id: "chapel",

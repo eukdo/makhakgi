@@ -31,6 +31,7 @@ import {
   LayoutGrid,
   NotebookPen,
 } from "lucide-react";
+import { CampusScene } from "@/components/CampusScene";
 import { Retro } from "@/components/Retro";
 import { useWeeklyBriefing } from "@/lib/use-weekly-briefing";
 import PhoneApp from "@/components/PhoneApp";
@@ -117,6 +118,102 @@ const groups: [string, number[]][] = [
   ["대학 생활", [0, 6, 10, 3, 7, 8]],
   ["학업 관리", [9, 1, 2, 4, 5, 11]],
 ];
+function UpdateButton({ unsaved }: { unsaved: boolean }) {
+  const [label, setLabel] = useState<string | null>(null);
+  useEffect(() => {
+    const pc = window.yonseiDesktop;
+    if (!pc?.updateStatus) return;
+    let active = true;
+    pc.updateStatus()
+      .then((value) => {
+        if (active) setLabel(value);
+      })
+      .catch(() => {});
+    const off = pc.onUpdate?.(setLabel);
+    return () => {
+      active = false;
+      off?.();
+    };
+  }, []);
+  return label ? (
+    <Button
+      variant="outline"
+      disabled={unsaved}
+      onClick={() => void window.yonseiDesktop?.update?.()}
+    >
+      {unsaved ? "저장 완료 후 업데이트 확인" : label}
+    </Button>
+  ) : null;
+}
+
+function QuickJump({ go }: { go: (i: number, task?: string) => void }) {
+  const [search, setSearch] = useState("");
+  const [index, setIndex] = useState(0);
+  const actions = [
+    { label: "성적표 가져오기", icon: Upload, page: 2, task: "import" },
+    { label: "과목 추가", icon: Plus, page: 2, task: "add" },
+    { label: "AI 수강 설계", icon: CalendarDays, page: 3, task: "ai" },
+    ...links.map((label, page) => ({
+      label,
+      page,
+      task: "",
+      icon: icons[page],
+    })),
+  ].filter((item) =>
+    item.label
+      .replace(/\s/g, "")
+      .toLowerCase()
+      .includes(search.replace(/\s/g, "").toLowerCase()),
+  );
+  const current = actions[index];
+  return (
+    <div className="jump">
+      <input
+        autoFocus
+        placeholder="메뉴 또는 기능 검색"
+        aria-label="메뉴 또는 기능 검색"
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setIndex(0);
+        }}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || !current) return;
+          if (e.key === "Enter") {
+            e.preventDefault();
+            go(current.page, current.task);
+          }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const next =
+              (index + (e.key === "ArrowUp" ? -1 : 1) + actions.length) %
+              actions.length;
+            setIndex(next);
+            document
+              .getElementById("jump-" + next)
+              ?.scrollIntoView({ block: "nearest" });
+          }
+        }}
+      />
+      <div className="jump-list">
+        {!actions.length && <p className="muted">검색 결과가 없습니다.</p>}
+        {actions.map(({ label, page, icon: Icon, task }, i) => (
+          <button
+            id={"jump-" + i}
+            className="row"
+            key={label}
+            aria-current={index === i}
+            onClick={() => go(page, task)}
+          >
+            <Icon size={18} />
+            {label}
+            <ChevronRight size={15} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 function Advisor({ data }: { data: Data }) {
   const [q, set] = useState(""),
     [reply, answer] = useState(""),
@@ -207,7 +304,8 @@ function ProfileForm({
         {program && (
           <>
             <br />
-            {program.college} · 총 {program.total}학점 · 전공 {program.major}학점
+            {program.college} · 총 {program.total}학점 · 전공 {program.major}
+            학점
           </>
         )}
       </div>
@@ -303,7 +401,13 @@ function Shell({ w }: { w: Workspace }) {
     if (page === "notices") return go(6);
     go(8);
     // Wait for 학교 서비스 to render, then bring the alert settings into view.
-    setTimeout(() => document.getElementById("desk-alerts")?.scrollIntoView({ block: "start" }), 80);
+    setTimeout(
+      () =>
+        document
+          .getElementById("desk-alerts")
+          ?.scrollIntoView({ block: "start" }),
+      80,
+    );
   });
   const save = (value: Data, msg: string) => {
     if (w.save(value)) notify({ msg, previous: d });
@@ -317,6 +421,21 @@ function Shell({ w }: { w: Workspace }) {
       localStorage.setItem("gp.theme", next);
     } catch {}
   };
+  useEffect(() => {
+    const openSearch = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "k" &&
+        !e.isComposing
+      ) {
+        e.preventDefault();
+        if (modal === "jump") show("");
+        else if (!document.querySelector('[role="dialog"]')) show("jump");
+      }
+    };
+    window.addEventListener("keydown", openSearch);
+    return () => window.removeEventListener("keydown", openSearch);
+  }, [modal]);
   const nav = (
     <>
       <nav aria-label="주 메뉴">
@@ -341,8 +460,7 @@ function Shell({ w }: { w: Workspace }) {
       </nav>
       <div className="aside-bottom">
         <button onClick={() => show("school")}>
-          <School />
-          내 정보
+          <School />내 정보
         </button>
         <button onClick={() => show("settings")}>
           <Settings />
@@ -398,6 +516,15 @@ function Shell({ w }: { w: Workspace }) {
             </a>
           </div>
           <div className="row tools">
+            <button
+              className="search-launch row"
+              aria-label="빠른 이동"
+              onClick={() => show("jump")}
+            >
+              <Search size={16} />
+              <span>빠른 이동</span>
+              <kbd>Ctrl K</kbd>
+            </button>
             <button className="muted" onClick={() => show("account")}>
               {w.status}
             </button>
@@ -425,11 +552,7 @@ function Shell({ w }: { w: Workspace }) {
             </button>
           )}
           {page === 0 && empty && w.mode !== "account" ? (
-            <Start
-              profile={p}
-              go={go}
-              account={() => show("account")}
-            />
+            <Start profile={p} go={go} account={() => show("account")} />
           ) : (
             <>
               <div className="page-title split">
@@ -486,7 +609,12 @@ function Shell({ w }: { w: Workspace }) {
                 ) : page === 8 ? (
                   <ServiceGrid />
                 ) : page === 9 ? (
-                  <Graduation data={d} go={go} />
+                  <Graduation
+                    data={d}
+                    go={go}
+                    save={w.save}
+                    account={w.mode === "account"}
+                  />
                 ) : page === 10 ? (
                   <Opportunities data={d} />
                 ) : page === 11 ? (
@@ -552,6 +680,11 @@ function Shell({ w }: { w: Workspace }) {
           전체
         </button>
       </nav>
+      {modal === "jump" && (
+        <Modal title="빠른 이동" close={close}>
+          <QuickJump go={go} />
+        </Modal>
+      )}
       {modal === "menu" && (
         <Modal title="막학기" close={close}>
           <div className="mobile-nav">{nav}</div>
@@ -571,6 +704,12 @@ function Shell({ w }: { w: Workspace }) {
       {modal === "settings" && (
         <Modal title="설정" close={close}>
           <div className="stack">
+            <UpdateButton unsaved={w.unsaved} />
+            {window.yonseiDesktop?.release && (
+              <p className="muted">
+                막학기 PC · v{window.yonseiDesktop.release} · 빠른 이동 Ctrl + K
+              </p>
+            )}
             <button className="split btn" onClick={toggle}>
               {dark ? "라이트" : "다크"} 모드로 변경 {dark ? <Sun /> : <Moon />}
             </button>
@@ -631,15 +770,46 @@ function Shell({ w }: { w: Workspace }) {
 function SignInScreen({ w }: { w: Workspace }) {
   return (
     <main className="signin-screen">
-      <div className="panel stack">
-        <Logo />
-        <p className="muted row">
-          <LogIn size={16} />
-          {typeof window !== "undefined" && window.yonseiDesktop
-            ? "이 PC에서 처음 한 번만 로그인하면 웹의 기록을 이어받고, 다음부터는 묻지 않아요."
-            : "로그인하면 동기화된 기록으로 바로 시작합니다."}
-        </p>
-        <SignIn w={w} />
+      <div className="signin-card">
+        <div className="signin-art">
+          <Logo />
+          <h1>
+            이번 학기부터
+            <br />
+            졸업까지
+          </h1>
+          <p>
+            오늘의 수업과 마감, 남은 학점과 수강 계획을
+            <br />
+            한곳에서 확인하세요.
+          </p>
+          <CampusScene />
+        </div>
+        <div className="signin-form stack">
+          <h2>로그인</h2>
+          <p className="muted row">
+            <LogIn size={16} />
+            {typeof window !== "undefined" && window.yonseiDesktop
+              ? "이 PC에서 처음 한 번만 로그인하면 웹의 기록을 이어받고, 다음부터는 묻지 않아요."
+              : "로그인하면 동기화된 기록으로 바로 시작합니다."}
+          </p>
+          <SignIn w={w} />
+          {w.canSwitch && (
+            <>
+              <button className="btn" onClick={() => w.switchStorage(true)}>
+                이 PC에서만 시작
+              </button>
+              <small className="muted">
+                PC에 저장한 기록은 계정과 별도로 관리됩니다.
+              </small>
+            </>
+          )}
+          {window.yonseiDesktop?.release && (
+            <small className="edition">
+              막학기 PC · v{window.yonseiDesktop.release}
+            </small>
+          )}
+        </div>
       </div>
     </main>
   );

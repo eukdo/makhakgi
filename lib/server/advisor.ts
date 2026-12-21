@@ -1,5 +1,5 @@
 // Server only: 학업 상담 answers are computed in app/api/pro.
-import { evaluate } from "../engine";
+import { effectiveCourses, evaluate } from "../engine";
 import { activePlan, planned, sum, upcoming } from "../academic";
 import { type Data } from "../types";
 import { generate } from "./design";
@@ -9,14 +9,14 @@ export function advise(d: Data, q: string): string {
     const p = activePlan(d),
       rows = evaluate(d.profile, d.courses, planned(p));
     if (/재수강|평점|성적|학점 회복/.test(q)) {
-      const low = d.courses
-        .filter(
-          (c) =>
-            /^[CD]|^F/.test(c.grade) &&
-            !d.courses.some(
-              (x) => x.code === c.code && x.retake && x.id !== c.id,
-            ),
-        )
+      const { attempts, code } = effectiveCourses(d.profile, d.courses);
+      const active = new Set(
+        d.courses
+          .filter((c) => c.grade === "이수 중" && c.accepted !== false)
+          .map(code),
+      );
+      const low = attempts
+        .filter((c) => /^[CD]|^F/.test(c.grade) && !active.has(code(c)))
         .sort((a, b) => b.credits - a.credits)[0];
       return low
         ? low.name +

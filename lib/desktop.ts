@@ -66,6 +66,11 @@ export type BriefingRoute =
 
 export type YonseiDesktop = {
   version: number;
+  bundled?: boolean;
+  release?: string;
+  updateStatus?: () => Promise<string | null>;
+  update?: () => Promise<void>;
+  onUpdate?: (cb: (label: string) => void) => () => void;
   open: (target: DesktopService | string, title?: string) => Promise<boolean>;
   status: () => Promise<SchoolStatus>;
   signOut: () => Promise<SchoolStatus>;

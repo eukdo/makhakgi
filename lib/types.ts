@@ -72,6 +72,7 @@ export type Semester = {
 };
 export type Plan = { id: string; name: string; semesters: Semester[] };
 export type Data = {
+  graduation?: import("./graduation").GradState;
   profile: Profile;
   courses: Course[];
   plans: Plan[];

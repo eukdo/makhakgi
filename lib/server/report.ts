@@ -18,9 +18,12 @@ import { history } from "../history";
 // scripts/prepare-import.mjs copies these as plain files at build time.
 // Do not read them from node_modules: pnpm links it, and Vercel rejects
 // functions that carry symlinked directories.
+const fontRoot = process.versions.electron || process.env.MAKHAKGI_DESKTOP_BUILD === "1"
+  ? join(require("node:worker_threads").workerData.webRoot, "readers")
+  : join(process.cwd(), "public/readers");
 const fontFiles = {
-  Regular: () => readFile(join(process.cwd(), "public/readers/Regular.ttf")),
-  Bold: () => readFile(join(process.cwd(), "public/readers/Bold.ttf")),
+  Regular: () => readFile(join(fontRoot, "Regular.ttf")),
+  Bold: () => readFile(join(fontRoot, "Bold.ttf")),
 };
 const fonts = new Map<string, Promise<Uint8Array>>();
 function font(weight: keyof typeof fontFiles) {

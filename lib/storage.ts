@@ -163,7 +163,7 @@ export function useWorkspace() {
     window.addEventListener("focus", refresh);
     window.addEventListener("online", retry);
 
-    if (!url || !publicKey) openLocal();
+    if (!url || !publicKey || (window.yonseiDesktop && localStorage.getItem("makhakgi.pc.local") === "1")) openLocal();
     else
       connect()
         .then((supabase) => {
@@ -181,6 +181,7 @@ export function useWorkspace() {
             session.current?.close();
             const newScope = (scope.current = crypto.randomUUID());
             const cached = readCache(id);
+            let initialRead = true;
             set({
               ...initial,
               scope: newScope,
@@ -202,10 +203,11 @@ export function useWorkspace() {
                 // The cached copy already on screen keeps its view when the
                 // server copy matches it.
                 const same =
-                  incoming !== undefined &&
+                  initialRead && incoming !== undefined &&
                   cached !== null &&
                   JSON.stringify(incoming ?? emptyData) ===
                     JSON.stringify(cached);
+                if (incoming !== undefined) initialRead = false;
                 const reset = incoming !== undefined && !same;
                 if (reset) scope.current = crypto.randomUUID();
                 if (incoming !== undefined) writeCache(id, incoming ?? emptyData);
@@ -320,6 +322,13 @@ export function useWorkspace() {
     clear,
     logout,
     cloud: !!db,
+    canSwitch: !!url && !!publicKey && !!globalThis.window?.yonseiDesktop,
+    switchStorage(local: boolean) {
+      if (state.unsaved || state.mode === "account") return;
+      if (local) localStorage.setItem("makhakgi.pc.local", "1");
+      else localStorage.removeItem("makhakgi.pc.local");
+      location.reload();
+    },
     client: db,
     async signIn(id: string, password: string) {
       if (!db || !current() || state.mode !== "guest")

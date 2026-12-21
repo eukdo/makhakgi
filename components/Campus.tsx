@@ -15,6 +15,7 @@ import {
   TriangleAlert,
   UtensilsCrossed,
 } from "lucide-react";
+import { evaluate } from "@/lib/engine";
 import { Head } from "@/components/ui";
 import { Overview } from "@/components/Dashboard";
 import { useNotices } from "@/lib/use-notices";
@@ -658,6 +659,7 @@ export function Today({ data, go }: { data: Data; go: (i: number) => void }) {
   const { tasks } = useLearnUs();
   const soon = deadlineItems(notices, tasks, 7).length;
   const name = data.profile.nickname?.trim();
+  const total = useMemo(() => evaluate(data.profile, data.courses).find(r => r.id==="total" && r.verified), [data]);
   return (
     <div className="today">
       <div className="today-hero panel">
@@ -691,6 +693,12 @@ export function Today({ data, go }: { data: Data; go: (i: number) => void }) {
           </button>
         </div>
       </div>
+      {total && total.required > 0 && <button className="credit-strip" onClick={() => go(1)}>
+        <span>졸업 학점 <strong>{total.current}</strong> / {total.required}</span>
+        <span className="meter"><span style={{width: Math.min(100,100*total.current/total.required)+"%"}}/></span>
+        <b>{Math.max(0, +(total.required-total.current).toFixed(1))}학점 남음</b>
+        <ArrowUpRight size={16}/>
+      </button>}
       <div className="today-grid">
         <TodayClasses data={data} go={go} />
         <ShuttlePanel data={data} notices={notices} />

@@ -5,6 +5,7 @@ on:
     paths: ["desktop/**", ".github/workflows/desktop.yml"]
   push:
     branches: [main]
+    tags: ["v*.*.*"]
     paths: ["desktop/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 
@@ -20,17 +21,54 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
       - run: npm ci
+      - name: Bundle the PC client
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $version = node -p "require('./package.json').version"
+            if ($env:GITHUB_REF_NAME -ne "v$version" -or $version -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must match stable desktop version" }
+            if (!$env:NEXT_PUBLIC_SUPABASE_URL -or !$env:NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) { throw "Set both public Supabase repository variables before a release" }
+          }
+          npm run bundle
       - run: npm test
-      - run: npx electron-builder --win nsis portable --x64 --publish never
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - run: node verify-release.cjs
       - uses: actions/upload-artifact@v7
         with:
           name: makhakgi-windows
           path: |
             desktop/dist/*.exe
+            desktop/dist/*.exe.blockmap
+            desktop/dist/latest.yml
           if-no-files-found: error
+
+  release:
+    needs: windows
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: makhakgi-windows
+          path: release
+      - name: Publish installer and update metadata together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "막학기 PC $GITHUB_REF_NAME" release/*.exe release/*.exe.blockmap release/latest.yml

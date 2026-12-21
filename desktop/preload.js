@@ -5,7 +5,16 @@ const { contextBridge, ipcRenderer } = require("electron");
 const call = (channel) => (...args) => ipcRenderer.invoke(channel, ...args);
 
 contextBridge.exposeInMainWorld("yonseiDesktop", {
-  version: 4,
+  version: 5,
+  bundled: process.argv.includes("--makhakgi-bundled"),
+  release: process.argv.find(v=>v.startsWith("--makhakgi-release="))?.split("=")[1],
+  updateStatus: call("app:update-status"),
+  update: call("app:update"),
+  onUpdate: (cb) => {
+    const listener = (_event, label) => cb(label);
+    ipcRenderer.on("app:update-state", listener);
+    return () => ipcRenderer.removeListener("app:update-state", listener);
+  },
   services: call("yonsei:services"),
   open: call("yonsei:open"),
   status: call("yonsei:status"),

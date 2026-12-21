@@ -144,6 +144,13 @@ function ledger(input: Course[], rules: Policy, scale: Scale = 4.3) {
     usedRetakes,
   };
 }
+/** Share the same effective attempts across graduation and advising. */
+export function effectiveCourses(profile: Profile, courses: Course[]) {
+  const rules = policyFor(profile);
+  const { attempts, passed } = ledger(courses, rules, profile.scale);
+  return { attempts, passed, code: (row: Course) => codeOf(row, rules) };
+}
+
 export function retakeBalance(courses: Course[], rules: Policy = basePolicy) {
   const { usedRetakes } = ledger(courses, rules);
   const limit = rules.gradePolicy.limit;

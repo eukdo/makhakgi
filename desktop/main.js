@@ -25,6 +25,8 @@ const { DEFAULT_SHORTCUT, normalizeShortcut, shortcutLabel, createSettings } = r
 
 const APP_URL = process.env.MAKHAKGI_URL || "https://makhakgi.vercel.app/";
 const APP_ORIGIN = new URL(APP_URL).origin;
+const bundled = !process.env.MAKHAKGI_URL && (app.isPackaged || process.env.MAKHAKGI_BUNDLE === "1");
+const bundlePath = path.join(app.isPackaged ? process.resourcesPath : __dirname, "bundle");
 const SCHOOL_PARTITION = "persist:yonsei";
 const ICON = path.join(__dirname, "build", "icon.png");
 
@@ -36,6 +38,39 @@ const schoolWins = new Set();
 let settings = null;
 let shortcut = { accelerator: "", registered: false };
 let trayDeadlines = [];
+const { createUpdates, message: updateLabel } = require("./updates");
+let updates;
+let asking = false;
+async function offerUpdate() {
+  if (!updates || asking) return;
+  if (updates.status().phase !== "ready") {
+    await updates.check();
+    return;
+  }
+  asking = true;
+  try {
+    const { response } = await dialog.showMessageBox({
+      type: "info",
+      title: "막학기 업데이트",
+      message: updateLabel(updates.status()),
+      detail: "작업을 저장하고 동기화가 끝났는지 확인하세요. 지금 설치하면 학교 창도 함께 닫힙니다.",
+      buttons: ["지금 설치", "나중에"],
+      cancelId: 1, defaultId: 1,
+    });
+    if (response === 0) updates.install();
+  } finally { asking = false; }
+}
+function startUpdates() {
+  if (process.platform !== "win32" || !app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return;
+  const { autoUpdater } = require("electron-updater");
+  require("electron").autoUpdater.on("before-quit-for-update", () => { quitting = true; });
+  updates = createUpdates(autoUpdater, (state) => {
+    if (tray && !quitting) refreshTray();
+    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send("app:update-state", updateLabel(state));
+  }, () => { void offerUpdate(); });
+  setTimeout(() => void updates.check(), 12000).unref();
+  setInterval(() => void updates.check(), 6 * 60 * 60 * 1000).unref();
+}
 
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on("second-instance", () => showMain());
@@ -92,6 +127,7 @@ function createMain() {
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       partition: "persist:makhakgi",
+      additionalArguments: [`--makhakgi-release=${app.getVersion()}`, ...(bundled ? ["--makhakgi-bundled"] : [])],
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -119,6 +155,12 @@ function createMain() {
     mainWin.hide();
   });
   mainWin.on("closed", () => (mainWin = null));
+  wc.on("before-input-event", (event, input) => {
+    if (input.type === "keyDown" && input.key === "F5") {
+      event.preventDefault();
+      wc.reload();
+    }
+  });
   mainWin.loadURL(APP_URL);
 }
 
@@ -239,6 +281,8 @@ function handle(channel, fn) {
   });
 }
 
+handle("app:update-status", () => updates ? updateLabel(updates.status()) : null);
+handle("app:update", () => { void offerUpdate(); });
 handle("yonsei:services", () =>
   Object.entries(SERVICES).map(([id, s]) => ({ id, ...s })),
 );
@@ -352,6 +396,7 @@ function trayMenu() {
       label: label ? `알림·단축키 설정 (${label})` : "알림·단축키 설정",
       click: () => goTo("alerts"),
     },
+    ...(updates ? [{ label: updateLabel(updates.status()) + "  ·  v" + app.getVersion(), click: () => void offerUpdate() }] : []),
     { label: "종료", click: () => { quitting = true; app.quit(); } },
   ]);
 }
@@ -381,7 +426,9 @@ app.on("before-quit", () => {
 });
 app.whenReady().then(() => {
   app.setAppUserModelId("kr.makhakgi.desktop");
+  if (bundled) require("./client").installClient(session.fromPartition("persist:makhakgi"), APP_ORIGIN, bundlePath);
   settings = createSettings(app.getPath("userData"));
+  startUpdates();
   createTray();
   applyShortcut(settings.get("shortcut", DEFAULT_SHORTCUT));
   createMain();

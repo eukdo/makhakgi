@@ -1,13 +1,13 @@
 # 막학기 데스크톱 (Windows)
 
-막학기 웹을 감싼 개인용 앱입니다. 학교 사이트는 앱 안의 "학교 창"에서 열리고,
+0.2.0부터 화면, 졸업 진단, 시간표 추천 및 PDF 계산을 Windows 앱에 포함합니다. 학교 사이트는 앱 안의 "학교 창"에서 열리고,
 모든 학교 창이 연세 로그인 하나를 같이 씁니다. 비밀번호는 학교 로그인 화면에만
 입력하며 앱은 받거나 저장하지 않습니다.
 
 ## 쓰는 법
 
-1. `makhakgi-…-win-x64.exe`를 실행합니다 (설치형 또는 portable).
-2. 처음 한 번 막학기 계정으로 로그인하면 웹 기록을 그대로 이어받고, 이후에는 묻지 않습니다.
+1. 기존 앱에서 계정 및 데이터 → 백업 다운로드를 선택하고 트레이에서 종료합니다. Windows x64에서 [최신 설치 프로그램](https://github.com/eukdo/makhakgi/releases/latest)의 setup-x64.exe를 실행합니다.
+2. 기존 막학기 계정으로 로그인하거나 이 PC에서만 시작을 선택합니다. 기기 기록은 계정과 자동으로 합쳐지지 않습니다. 설정 → 계정 · 백업 및 복원에서 로그인으로 돌아갑니다. Ctrl+K로 메뉴와 기능을 찾고 F5로 새로고침합니다.
 3. 학교 서비스 → 포털 연결 → 포털 열기에서 학교 로그인을 한 번 합니다.
 4. 창을 닫으면 트레이에 남습니다. 완전히 끄려면 트레이 아이콘 → 종료.
 5. 어디서든 `Ctrl+Alt+M`으로 막학기를 열고 닫습니다. 트레이 메뉴에 다가오는 마감이 D-day와 함께 보이고, 마감 알림(수강신청·등록금·장학·졸업·내 마감)과 단축키는 학교 서비스 → 마감 알림에서 바꿉니다. 단축키는 앱 데이터 폴더의 `settings.json`에 저장됩니다.
@@ -28,15 +28,33 @@
 학교 화면 읽기·버튼 찾기는 mrcha033/yonsei-skills(MIT)의 브라우저 브리지 방식을 옮긴 것입니다.
 학교가 화면을 바꾸면 메뉴를 못 찾을 수 있고, 그때는 "작업 창 보기"로 직접 진행하세요.
 
+## 저장과 네트워크
+
+- 학적은 연세대 전기전자공학부 2022학번 단일전공입니다. 다른 기준의 백업은 복원 직전에 경고합니다.
+- 졸업 체크리스트와 영어 성적은 이 버전의 학업 백업에 포함됩니다. 이전 로컬 항목은 졸업 체크리스트의 이전 기록 가져오기로 옮깁니다. 기존 웹 버전은 새 필드를 보존하지 않을 수 있으니 두 버전에서 번갈아 수정하기 전에 백업하세요.
+- 공지, 계정 동기화, 학교 사이트와 서버 강의평 분석은 인터넷이 필요합니다. PC 모드에서는 강의평을 규칙으로 분류합니다.
+- PC의 학업 계산은 별도 워커에서 실행합니다. UI는 내장 파일에서 불러오되 세션과 웹 저장소를 유지하기 위해 기존 앱과 같은 출처와 파티션을 사용합니다.
+
 ## 개발
 
-```
+루트에서 Node.js 24와 pnpm 11로 의존성을 설치합니다. 계정 사용 빌드는 루트의 .env.local에 NEXT_PUBLIC_SUPABASE_URL과 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY 두 브라우저 설정을 지정합니다. 설정이 없으면 기기 저장 전용으로 빌드합니다. 관리자 키나 AI API 키는 포함하지 않습니다.
+
+```sh
+pnpm install --frozen-lockfile
 cd desktop
-npm install
+npm ci
+npm run bundle
 npm test
-npm start                      # https://makhakgi.vercel.app/ 를 엽니다
-MAKHAKGI_URL=http://localhost:3000/ npm start   # 로컬 개발 서버
-npm run dist:win               # dist/ 에 설치형·portable exe
+npx cross-env MAKHAKGI_BUNDLE=1 electron .
+npm run dist:win
 ```
 
-GitHub Actions의 "Desktop app" 워크플로가 Windows에서 exe를 만들어 아티팩트로 올립니다.
+GitHub Actions는 같은 이름의 저장소 변수에서 공개 설정을 읽습니다. 출력 위치는 desktop/dist입니다.
+
+## GitHub Releases 업데이트
+
+배포본은 NSIS 설치형 x64입니다. electron-updater가 시작 12초 뒤, 이후 6시간마다 GitHub의 최신 정식 릴리스를 확인합니다. 상위 버전을 자동으로 다운로드하고 확인 후 설치합니다. 설정과 트레이에서도 확인할 수 있습니다. 설치 파일 이름, 버전과 SHA-512는 latest.yml과 일치해야 합니다.
+
+- 루트에서 pnpm install을 마치고 desktop에서 npm ci 후 npm run dist:win, node verify-release.cjs로 검증합니다.
+- 새 버전은 desktop/package.json과 package-lock.json을 함께 올립니다. main에 병합된 커밋과 일치하는 vX.Y.Z 태그를 푸시하면 Windows 빌드가 성공한 뒤 설치 파일, blockmap, latest.yml이 함께 공개됩니다. 태그 배포 전 저장소 변수 NEXT_PUBLIC_SUPABASE_URL과 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY를 설정하세요. 두 값은 클라이언트 공개 설정입니다.
+- 수동 배포 시에도 동일한 세 파일을 한 Release에 포함합니다. 기존 릴리스는 덮어쓰지 않고 버전을 올립니다. 인증서가 없는 경우 Windows 게시자 서명은 제공되지 않습니다.

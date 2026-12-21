@@ -12,6 +12,7 @@ import { Button } from "./ui";
 import { evaluate } from "@/lib/engine";
 import type { Profile } from "@/lib/types";
 import "./start.css";
+import { CampusScene } from "./CampusScene";
 export default function Start({
   profile: p,
   go,
@@ -39,6 +40,7 @@ export default function Start({
         </span>
       </div>
       <section className="panel welcome">
+        <CampusScene />
         <div className="start-mark">
           <FileUp size={27} />
         </div>

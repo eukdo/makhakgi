@@ -52,7 +52,7 @@ export function accessFor(w: Workspace) {
   return {
     account,
     /** Server features need a signed-in account when accounts exist. */
-    can: (_feature: Feature) => canUse(account),
+    can: (_feature: Feature) => canUse(account) || !!globalThis.window?.yonseiDesktop?.bundled,
     pro: proJson(db),
     proFile: proBlob(db),
   };

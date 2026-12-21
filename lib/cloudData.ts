@@ -55,8 +55,24 @@ const semesters = z
   .max(200)
   .refine(unique);
 
+export const graduationSchema = z.object({
+  term: z
+    .string()
+    .regex(/^\d{4}-(02|08)$/)
+    .optional(),
+  done: z.record(z.string().max(80), z.boolean()),
+  english: z
+    .object({
+      test: z.string().max(100),
+      score: z.string().max(60),
+      date: z.string().max(12),
+    })
+    .optional(),
+}) as z.ZodType<import("./graduation").GradState>;
+
 export const snapshot = z
   .object({
+    graduation: graduationSchema.optional(),
     profile: z.object({
       school: label,
       department: label,

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CheckCircle2,
   Circle,
@@ -19,6 +19,7 @@ import {
   type GradState,
   type GradTerm,
 } from "@/lib/graduation";
+import { graduationSchema } from "@/lib/cloudData";
 import type { Data } from "@/lib/types";
 import "./graduation.css";
 
@@ -28,25 +29,27 @@ const KEY = "makhakgi.graduation";
 export function Graduation({
   data,
   go,
+  save,
+  account,
 }: {
   data: Data;
   go: (i: number) => void;
+  save: (data: Data) => boolean;
+  account: boolean;
 }) {
-  const [state, setState] = useState<GradState>({ done: {} }),
-    [ready, setReady] = useState(false);
-  useEffect(() => {
+  const [legacy] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-      if (saved && typeof saved.done === "object") setState(saved);
+      const v = graduationSchema.parse(
+        JSON.parse(localStorage.getItem(KEY) || "null"),
+      );
+      if (v.term || v.english || Object.keys(v.done).length) return v;
     } catch {}
-    setReady(true);
-  }, []);
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {}
-  }, [state, ready]);
+  });
+  const [failed, setFailed] = useState(false);
+  const state: GradState = data.graduation ?? { done: {} };
+  function setState(update: (s: GradState) => GradState) {
+    setFailed(!save({ ...data, graduation: update(state) }));
+  }
   const terms = gradTerms();
   const term = state.term && terms.includes(state.term) ? state.term : terms[0];
   const steps = useMemo(
@@ -65,6 +68,19 @@ export function Graduation({
 
   return (
     <div className="graduation stack">
+      {failed && (
+        <p role="alert" className="hint warning">
+          저장 상태를 확인한 뒤 다시 시도해 주세요.
+        </p>
+      )}
+      {!data.graduation && legacy && (
+        <div className="hint split wrap">
+          이 기기에 예전 체크리스트가 있어요. 영어 성적도 함께 가져옵니다.
+          <button className="btn" onClick={() => setState(() => legacy)}>
+            이전 기록 가져오기
+          </button>
+        </div>
+      )}
       <section className="panel grad-hero">
         <div className="row grad-hero-top">
           <GraduationCap size={22} />
@@ -140,12 +156,14 @@ export function Graduation({
                     <div className="row wrap grad-english">
                       <input
                         aria-label="시험 이름"
+                        maxLength={100}
                         placeholder="TOEIC"
                         value={english.test}
                         onChange={(e) => setEnglish({ test: e.target.value })}
                       />
                       <input
                         aria-label="점수"
+                        maxLength={60}
                         placeholder="점수"
                         value={english.score}
                         onChange={(e) => setEnglish({ score: e.target.value })}
@@ -175,7 +193,8 @@ export function Graduation({
         </ul>
         <p className="muted small">
           날짜는 예년 학사 일정 기준이에요. 정확한 기간은 아래 공지와 학사
-          일정에서 확인하세요. 체크 상태는 이 기기에만 저장돼요.
+          일정에서 확인하세요. 체크 상태와 영어 성적은{" "}
+          {account ? "계정과 동기화됩니다." : "이 기기에 저장됩니다."}
         </p>
       </section>
 

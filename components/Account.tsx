@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Download, Upload, LogOut, RefreshCw, Trash2 } from "lucide-react";
 import { backup, maxBytes, restore } from "@/lib/cloudData";
 import type { Workspace } from "@/lib/storage";
+import { myData, meLabel } from "@/lib/me";
 import { ChangePassword } from "./Credentials";
 
 function download(w: Workspace) {
@@ -57,6 +58,7 @@ export default function Account({
     }
     if (
       !confirm(
+        (myData(value) !== value ? "백업의 학적이 달라요. " + meLabel + " 기준으로 바뀌고 편입 정보는 제외됩니다.\n" : "") +
         "현재 " +
           caption +
           " 데이터를 백업의 과목 " +
@@ -150,6 +152,11 @@ export default function Account({
         </p>
       )}
 
+      {!account && w.canSwitch && (
+        <button className="btn" disabled={w.unsaved} onClick={() => w.switchStorage(false)}>
+          계정 로그인으로 돌아가기
+        </button>
+      )}
       {!blocked && (
         <div
           className="stack"
@@ -157,7 +164,7 @@ export default function Account({
         >
           <h3>데이터 관리</h3>
           <p className="muted">
-            백업 파일에 성적과 계획이 담기니 안전하게 보관하세요.
+            백업 파일에 성적, 계획과 졸업 체크리스트가 담기니 안전하게 보관하세요.
           </p>
           <div className="row" style={{ flexWrap: "wrap" }}>
             <button

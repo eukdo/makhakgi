@@ -1,7 +1,7 @@
 {
   "name": "makhakgi-desktop",
   "productName": "막학기",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "막학기 데스크톱 앱: 연세 포털 로그인을 이어 쓰는 개인용 학교생활 앱",
   "private": true,
   "main": "main.js",
@@ -9,24 +9,82 @@
     "start": "electron .",
     "dev": "cross-env MAKHAKGI_URL=http://localhost:3000/ electron .",
     "test": "node --test test/*.test.js",
-    "dist:win": "electron-builder --win nsis portable",
-    "dist:mac": "electron-builder --mac dmg",
-    "dist:linux": "electron-builder --linux AppImage"
+    "dist:win": "npm run bundle && electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "npm run bundle && electron-builder --mac dmg",
+    "dist:linux": "npm run bundle && electron-builder --linux AppImage",
+    "bundle": "node bundle.mjs"
   },
   "build": {
     "appId": "kr.makhakgi.desktop",
     "productName": "막학기",
     "artifactName": "makhakgi-${version}-${os}-${arch}.${ext}",
-    "files": ["main.js", "preload.js", "services.js", "capture.js", "school.js", "shortcut.js", "build/icon.png"],
-    "directories": { "buildResources": "build", "output": "dist" },
-    "win": { "icon": "build/icon.png" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true },
-    "mac": { "icon": "build/icon.png", "category": "public.app-category.education" },
-    "linux": { "icon": "build/icon.png", "category": "Education" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "services.js",
+      "capture.js",
+      "school.js",
+      "shortcut.js",
+      "build/icon.png",
+      "client.js",
+      "updates.js"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "makhakgi-${version}-setup-${arch}.${ext}",
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": true
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.education"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Education"
+    },
+    "extraResources": [
+      {
+        "from": "bundle",
+        "to": "bundle"
+      }
+    ],
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "eukdo",
+        "repo": "makhakgi",
+        "releaseType": "release"
+      }
+    ]
   },
   "devDependencies": {
     "cross-env": "^10.1.0",
     "electron": "45.8.2",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "author": "eukdo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eukdo/makhakgi.git"
   }
 }
