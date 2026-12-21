@@ -61,9 +61,6 @@
         "to": "bundle"
       }
     ],
-    "toolsets": {
-      "nsis": "1.2.1"
-    },
     "publish": [
       {
         "provider": "github",
