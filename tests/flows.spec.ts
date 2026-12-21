@@ -25,7 +25,7 @@ test("온보딩, 등록, 자동 저장, 실행 취소, 데모 격리", async ({ 
   await expect(page.getByText("총 1과목")).toBeVisible();
   await page.goto("/");
   await expect(page.getByText("기초회로이론", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("127학점 남음")).toBeVisible();
+  await expect(page.getByText("127학점 남음").first()).toBeVisible();
 });
 test("계획, 과목 이동, 예상 성적과 졸업요건", async ({ page }) => {
   await selectCurriculum(page);

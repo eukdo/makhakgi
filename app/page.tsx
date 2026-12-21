@@ -518,7 +518,7 @@ function Shell({ w }: { w: Workspace }) {
           <div className="row tools">
             <button
               className="search-launch row"
-              aria-label="빠른 이동"
+              aria-keyshortcuts="Control+K"
               onClick={() => show("jump")}
             >
               <Search size={16} />
