@@ -97,9 +97,9 @@ export default function Start({
             [
               BookOpen,
               "과목 탐색",
-              "2022–2026 교양과 전공 과목 찾기",
+              "2027-1학기 개설 예정 과목 찾기",
               () => {
-                location.hash = "explore/history";
+                location.hash = "explore";
               },
             ],
             [

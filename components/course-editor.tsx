@@ -495,6 +495,9 @@ export default function Editor({
             const replaced = target(c) !== c.id;
             const change = (patch: Partial<Course>) => update(c.id, patch);
             const candidates = (title: string) => {
+              if (c.year >= 2027)
+                return searchSubjects(title, c.year, catalog)
+                  .filter(hit => sameName(hit.c, title)).map(hit => hit.c.code);
               const ids = byTitle(title, c.year);
               return ids.length
                 ? ids
@@ -511,8 +514,9 @@ export default function Editor({
                     ? c.code
                     : "";
               const known = catalog.find((row) => row.code === code);
-              const historical = historicSubject(code, c.year);
-              const subject = historical ?? known;
+              const subject = c.year >= 2027
+                ? code && searchSubjects(code, c.year, catalog).find(hit => hit.c.code === code)?.c
+                : historicSubject(code, c.year) ?? known;
               if (!subject) {
                 if (isCode)
                   change({
@@ -556,7 +560,7 @@ export default function Editor({
                 credits:
                   preserve && c.credits >= 0
                     ? c.credits
-                    : subject.credits < 0
+                    : c.year < 2027 && subject.credits < 0
                       ? (known?.credits ?? -1)
                       : subject.credits,
                 category:
@@ -665,13 +669,13 @@ export default function Editor({
                 <small role="status">
                   {hits.length
                     ? "전 학과·교양 " + hits.length.toLocaleString() + "건"
-                    : "요람에 일치하는 과목이 없습니다. 직접 입력할 수 있습니다."}
+                    : "일치하는 과목이 없습니다. 직접 입력할 수 있습니다."}
                 </small>
                 {hits.length > 0 && (
                   <div
                     role="listbox"
                     id="subject-hits"
-                    aria-label="대학요람 과목 후보"
+                    aria-label="과목 후보"
                   >
                     {hits.slice(0, limit).map((hit, k) => (
                       <button

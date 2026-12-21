@@ -325,8 +325,7 @@ export function AutoPlan({
               수업 스타일 선호{" "}
               <small className="muted">
                 강의평 태그{" "}
-                {Object.keys(data.reviewTags ?? {}).length}과목 · 동강은 2026
-                교양 강의유형
+                {Object.keys(data.reviewTags ?? {}).length}과목 · 동강은 2027-1학기 개설 예정 자료 기준
               </small>
             </legend>
             <div className="row wrap ai-interests">

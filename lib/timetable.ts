@@ -1,4 +1,4 @@
-import bundled from "./schools/yonsei/data/sections.json";
+import { spring, springSubjects, springSource, springTerm } from "./spring-2027";
 import { periods, sectionRow } from "./section-rows.mjs";
 import type { Course, Subject } from "./types";
 import { historicSubject } from "./history";
@@ -11,7 +11,7 @@ export type Meeting = {
   time: string;
   campus: string;
   sourceTerm: string;
-  source: "편람" | "교양 공지" | "가져온 자료";
+  source: "편람" | "교양 공지" | "가져온 자료" | typeof springSource;
 };
 export type TimetableOptions = {
   mode: "auto" | "only" | "practice";
@@ -86,19 +86,27 @@ function slotCost(slots: number[]) {
   }
   return cost;
 }
+const plannedRows: SectionRow[] = spring.flatMap((s) =>
+  s.usable && s.credits !== null ? [[springTerm, s.section, s.credits, s.campus, s.time]] : [],
+);
+
 export function scheduleFor(
   year: number,
   term: string,
   config: TimetableOptions,
 ) {
   const key = year + "-" + term;
+  if (key < springTerm) return;
   const own = config.imported?.filter((r) => r[0] === key) ?? [];
+  const usePlanned = config.mode !== "only";
   const exact =
-    bundled.some((r) => r[0] === key) ||
+    (usePlanned && key === springTerm) ||
     config.notices?.some((r) => r[0] === key) ||
     own.length;
   const sourceTerm =
-    !exact && config.mode === "practice" && year > 2026 ? "2026-" + term : key;
+    !exact && config.mode === "practice" && year > 2027 && term === "1학기"
+      ? springTerm
+      : key;
   const rows = new Map<
     string,
     { row: SectionRow; source: Meeting["source"] }
@@ -107,8 +115,12 @@ export function scheduleFor(
     for (const row of list)
       if (row[0] === sourceTerm) rows.set(row[1], { row, source });
   };
-  add(bundled as SectionRow[], "편람");
-  add(config.notices ?? [], "교양 공지");
+  if (usePlanned && sourceTerm === springTerm) add(plannedRows, springSource);
+  const notices = config.notices?.filter(r => r[0] === sourceTerm) ?? [];
+  const published = new Set(notices.map(r => r[1].split("-")[0]));
+  for (const id of rows.keys())
+    if (published.has(id.split("-")[0])) rows.delete(id);
+  add(notices, "교양 공지");
   // An imported list supersedes all older sections of the same subject.
   const updates = new Set(own.map((r) => r[1].split("-")[0]));
   for (const id of rows.keys())
@@ -127,7 +139,7 @@ export function scheduleFor(
     row: [, section, credits, campus, time],
     source,
   } of rows.values()) {
-    if (config.campus && config.campus !== "auto" && campus !== config.campus)
+    if (config.campus && config.campus !== "auto" && campus !== "온라인" && campus !== config.campus)
       continue;
     const slots = periods(time);
     if (!slots.length) continue;
@@ -150,7 +162,7 @@ export function scheduleFor(
       hours: slots.length,
       cost:
         slotCost(slots) +
-        (config.campus === "auto" && config.home && campus !== config.home
+        (config.campus === "auto" && config.home && campus !== "온라인" && campus !== config.home
           ? 50
           : 0),
     });
@@ -164,6 +176,7 @@ export function scheduleFor(
     style: config.style ?? "balanced",
     sourceTerm,
     simulation: key !== sourceTerm,
+    provisional: [...rows.values()].some(r => r.source === springSource),
     count: rows.size,
   };
 }
@@ -194,7 +207,7 @@ export function weekStats(meetings: Pick<Meeting, "time" | "campus">[]): WeekSta
   for (const m of meetings)
     for (const n of periods(m.time)) {
       byDay[dayOf(n)].add(hourOf(n));
-      campusByDay[dayOf(n)].add(m.campus);
+      if (m.campus !== "온라인") campusByDay[dayOf(n)].add(m.campus);
     }
   let hours = 0,
     gaps = 0,
@@ -224,7 +237,7 @@ export function weekStats(meetings: Pick<Meeting, "time" | "campus">[]): WeekSta
     first,
     last,
     longest,
-    campuses: [...new Set(meetings.map((m) => m.campus))],
+    campuses: [...new Set(meetings.map((m) => m.campus).filter(c => c !== "온라인"))],
     moves: campusByDay.filter((s) => s.size > 1).length,
   };
 }
@@ -320,13 +333,13 @@ export function arrangements(
         return;
       }
       if (occupied & slot.mask) continue;
-      if (slot.campus === "국제" ? sinchon & slot.days : intl & slot.days)
+      if (slot.campus === "국제" ? sinchon & slot.days : slot.campus === "신촌" && (intl & slot.days))
         continue;
       selected[i] = slot;
       visit(
         n + 1,
         occupied | slot.mask,
-        slot.campus === "국제" ? sinchon : sinchon | slot.days,
+        slot.campus === "신촌" ? sinchon | slot.days : sinchon,
         slot.campus === "국제" ? intl | slot.days : intl,
       );
       if (stop) return;
@@ -391,9 +404,15 @@ export function timetablePool(
       if (!choices.every((x) => x.credits === choices[0].credits)) continue;
       byCode.set(code, { ...known, credits: choices[0].credits, yearLevel: 1 });
     }
-  return [...byCode.values()].filter((c) =>
-    schedule.index.get(c.code)?.some((s) => s.credits === c.credits),
-  );
+  return [...byCode.values()].flatMap(c => {
+    const sections = schedule.index.get(c.code);
+    if (!sections?.length) return [];
+    const current = springSubjects.get(c.code);
+    if (current && sections.every(s => s.source === springSource)) {
+      return [{ ...c, name: current.title, credits: sections[0].credits }];
+    }
+    return sections.some(s => s.credits === c.credits) ? [c] : [];
+  });
 }
 export function collisionWarnings(courses: Course[]) {
   const seen = new Map<number, string>();
@@ -420,10 +439,9 @@ export function meetingText(c: Course) {
 export type Offering = {
   term: string;
   source: Meeting["source"];
-  sections: { section: string; credits: number; campus: string; time: string }[];
+  sections: { section: string; credits: number | null; conflict?: boolean; campus: string; time: string }[];
 };
-// Every term in which the bundled handbook or the live notices list a section
-// of this course, newest first. Live notices replace the bundled copy of a term.
+// Live notices replace scheduled offerings for the same subject and term.
 export function offerings(code: string, notices: SectionRow[] = []) {
   const prefix = code.trim().toUpperCase() + "-";
   const terms = new Map<string, Offering>();
@@ -438,24 +456,20 @@ export function offerings(code: string, notices: SectionRow[] = []) {
       terms.get(term)!.sections.push({ section, credits, campus, time });
     }
   };
-  add(bundled as SectionRow[], "편람");
-  add(notices, "교양 공지");
+  const preview = spring.filter(s => s.section.startsWith(prefix));
+  if (preview.length) terms.set(springTerm, { term: springTerm, source: springSource, sections: preview });
+  add(notices.filter(r => r[0] >= springTerm), "교양 공지");
   for (const o of terms.values())
     o.sections.sort((a, b) => a.section.localeCompare(b.section));
   return [...terms.values()].sort((a, b) => b.term.localeCompare(a.term));
 }
 
-let termIndex: Map<string, Map<string, number>> | undefined;
-/** 보유한 편람에서 이 과목이 열린 학기와 분반 수. 예: { "2026-1학기": 3 }. */
+const termIndex = new Map<string, Map<string, number>>();
+for (const { code } of spring) {
+  const terms = termIndex.get(code) ?? new Map<string, number>();
+  terms.set(springTerm, (terms.get(springTerm) ?? 0) + 1);
+  termIndex.set(code, terms);
+}
 export function offeredTerms(code: string) {
-  if (!termIndex) {
-    termIndex = new Map();
-    for (const [term, section] of bundled as SectionRow[]) {
-      const key = section.split("-")[0];
-      if (!termIndex.has(key)) termIndex.set(key, new Map());
-      const m = termIndex.get(key)!;
-      m.set(term, (m.get(term) ?? 0) + 1);
-    }
-  }
   return termIndex.get(code.trim().toUpperCase()) ?? new Map<string, number>();
 }

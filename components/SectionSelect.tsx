@@ -19,8 +19,8 @@ type Choices = ReturnType<typeof sectionChoices>;
 function emptyNote(code:string,term?:string) {
   if (!code) return "학정번호를 입력하면 분반을 선택할 수 있습니다.";
   const other=[...offeredTerms(code)].filter(([t])=>t!==term).sort();
-  const lead=term ? term+"에는 개설 기록이 없습니다." : "시간 정보가 있는 분반이 없습니다.";
-  return other.length ? lead+" "+other.map(([t,n])=>t+" "+n+"분반").join(" · ")+"에 열렸습니다." : lead;
+  const lead=term ? term+"에는 선택 가능한 분반이 없습니다." : "시간 정보가 있는 분반이 없습니다.";
+  return other.length ? lead+" "+other.map(([t,n])=>t+" "+n+"분반").join(" · ")+" 개설 예정입니다." : lead;
 }
 export function SectionSelect({choices,code,credits,selected,choose,simulation,term,unassigned=false}:{
   choices:Choices;code:string;credits:number;selected?:Meeting;
@@ -32,7 +32,7 @@ export function SectionSelect({choices,code,credits,selected,choose,simulation,t
   const available=choices.filter(x=>!x.conflict && (credits<0 || x.credits===credits));
   const label=(m:Meeting)=>{const mode=sectionMode(m.sourceTerm,m.section);return m.section+" · "+m.time+" · "+m.campus+(mode&&mode!=="A1"?" · "+modeLabel[mode]:"");};
   return <label className="section-choice">
-    <span>분반 선택 · {simulation && first ? first.sourceTerm+" 기준 모의" : "해당 학기"} · {available.length}/{choices.length}개 선택 가능</span>
+    <span>분반 선택 · {simulation && first ? first.sourceTerm+" 기준 모의" : first?.source ?? "해당 학기"} · {available.length}/{choices.length}개 선택 가능</span>
     <select aria-label={code+" 분반 선택"} value={selected?.section ?? ""} onChange={e=>{
       const option=available.find(x=>x.meeting.section===e.target.value);
       if(!e.target.value || option) choose(option);
@@ -51,7 +51,7 @@ export function SectionSelect({choices,code,credits,selected,choose,simulation,t
 export function CourseSection({c,others,change}:{
   c:Course; others:Course[];change:(patch:Partial<Course>)=>void;
 }) {
-  const schedule=useSections(c,true);
+  const schedule=useSections(c);
   const code=normalCode(c.code);
   const choices=sectionChoices(schedule,code,others.filter(x=>x.year===c.year && x.term===c.term && x.id!==c.id));
   return <SectionSelect choices={choices} code={code} credits={c.credits} selected={c.meeting}

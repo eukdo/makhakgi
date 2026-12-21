@@ -45,3 +45,11 @@ test("catalog search keeps most relevant editions, old titles, code-less liberal
   expect(hits.some((h) => h.group === "체육과건강" && !h.c.code)).toBe(true);
   expect(hits.some((h) => h.c.code === "SLS1115")).toBe(true);
 });
+
+test("계획용 검색은 개설 예정 자료의 과목명과 학점만 사용한다", () => {
+  const hits = searchSubjects("", 2027, catalog);
+  expect(hits).toHaveLength(1458);
+  expect(hits.every(h => !h.year && !h.url)).toBe(true);
+  expect(searchSubjects("ATM4114", 2027, catalog)[0].c.credits).toBe(-1);
+  expect(searchSubjects("인공지능프로그래밍", 2027, catalog)[0].c.code).toBe("AIC2100");
+});

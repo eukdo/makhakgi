@@ -36,6 +36,7 @@ import { AutoPlan, SemesterMix } from "./AutoPlan";
 import {
   arrange,
   meetingText,
+  handbook,
   offeredTerms,
   scheduleFor,
   sectionChoices,
@@ -50,16 +51,13 @@ import { crossCredits } from "@/lib/schools/yonsei/program-designations";
 import { schoolOf } from "@/lib/schools";
 import { searchSubjects, type Hit } from "@/lib/subject-search";
 import { candidates, catalogFor } from "@/lib/program-courses";
-import { source as bulletinLink, history } from "@/lib/history";
 import { preferenceFor, programFields } from "@/lib/program-model";
 import { suggestions } from "@/lib/advisor";
 import { normalCode, validCourse } from "@/lib/import";
 import {
   areas,
   reference,
-  matchesCourse,
   aiSource,
-  sourceLink,
   reviewNote,
 } from "@/lib/catalog";
 import { fields, fitPreferences } from "@/lib/recommender";
@@ -233,7 +231,7 @@ export function Planner({
       p.semesters.map((t) => (t === s ? { ...s, courses } : t)),
       (schedule.simulation
         ? schedule.sourceTerm + " 기준 모의 시간표"
-        : "실제 분반") + "를 적용했습니다.",
+        : schedule.provisional ? "개설 예정 분반" : "실제 분반") + " 적용을 완료했습니다.",
     );
   }
   function transfer(id: string, to: string) {
@@ -385,12 +383,10 @@ export function Planner({
                 <SemesterMix courses={s.courses} />
                 <Week s={s} />
                 {s.courses.some((c) => !c.meeting) &&
-                  s.year >= 2026 &&
+                  s.year >= 2027 &&
                   ["1학기", "2학기"].includes(s.term) && (
                     <button className="btn" onClick={() => matchSections(s)}>
-                      {s.year === 2026
-                        ? "실제 분반 맞추기"
-                        : "2026년 기준 모의 시간표 적용"}
+                      분반 맞추기
                     </button>
                   )}
                 <div>
@@ -803,22 +799,14 @@ export function Explore({
     const selected=choices.find(x=>x.meeting.section===sections[code] && !x.conflict && (credits<0||credits===x.credits));
     return {choices,code,credits,selected:selected?.meeting,simulation:schedule?.simulation,term:schedule?.sourceTerm,unassigned:s?.courses.some(c=>!c.meeting)};
   }
-  const selectedYear = s?.year ?? 2026;
+  const selectedYear = Math.max(s?.year ?? 2027, 2027);
   const directory = useMemo(
     () => searchSubjects("", selectedYear, catalogFor(d.profile)),
     [d.profile, selectedYear],
   );
-  // 수강 계획용 목록이므로 2026년 편람에 분반이 있는 과목만 보여 준다.
   const visible = (c: Subject) =>
     offeredTerms(c.code).size > 0 && (!area || c.area === area);
-  const subjects = useMemo(() => {
-    const codes = new Set(catalog.map((c) => c.code));
-    return catalog.filter((c) => visible(c)).concat(
-      directory
-        .filter((hit) => !codes.has(hit.c.code) && visible(hit.c))
-        .map((hit) => hit.c),
-    );
-  }, [catalog, directory, area]);
+  const subjects = directory.map(hit => hit.c).filter(visible);
   const hits = useMemo(
     () =>
       q.trim()
@@ -826,8 +814,8 @@ export function Explore({
         : directory,
     [d.profile, q, selectedYear, directory],
   );
-  const matched = new Map(hits.map((hit) => [hit.key, hit]));
-  const regular = new Set(catalog.map((c) => c.code));
+  const regular = new Set(catalog.map(c => c.code));
+  const matched = new Map(hits.map(hit => [hit.key, hit]));
   const taken = new Set(
     [...d.courses, ...planned(p)]
       .filter(
@@ -836,18 +824,10 @@ export function Explore({
       .map((c) => normalCode(c.code)),
   );
   type Row = { c: Subject; seen: boolean; reason: string; hit?: Hit };
-  const all: Row[] = list.filter(
-    ({ c }) => (matched.has(c.code) || matchesCourse(c, q)) && visible(c),
-  );
-  for (const hit of hits) {
-    if (regular.has(hit.c.code) || !visible(hit.c)) continue;
-    all.push({
-      c: hit.c,
-      hit,
-      seen: !!hit.c.code && taken.has(hit.c.code),
-      reason: hit.group ?? "",
-    });
-  }
+  const reasons = new Map(list.map(row => [row.c.code, row.reason]));
+  const all: Row[] = hits.filter(hit => visible(hit.c)).map(hit => ({
+    c: hit.c, hit: regular.has(hit.c.code) && hit.c.credits >= 0 ? undefined : hit, seen: taken.has(hit.c.code), reason: reasons.get(hit.c.code) ?? "",
+  }));
   const rows = all.filter(
     ({ c, seen }) =>
       (!hide || !seen) &&
@@ -855,8 +835,7 @@ export function Explore({
       (!cat || c.category === cat) &&
       (!level || String(c.yearLevel) === level) &&
       (!term ||
-        c.offered?.includes(term) ||
-        offeredTerms(c.code).has("2026-" + term)) &&
+        offeredTerms(c.code).has("2027-" + term)) &&
       (!dept || disciplines(c) === dept) &&
       style.every((k) => !!c.code && styles[k]?.(c.code)),
   );
@@ -865,7 +844,7 @@ export function Explore({
       if (q.trim()) {
         const score = (row: Row) =>
           row.hit?.score ?? matched.get(row.c.code)?.score ?? 0;
-        const diff = Math.floor(score(b) / 10) - Math.floor(score(a) / 10);
+        const diff = score(b) - score(a);
         if (diff) return diff;
       }
       return rank ? rank(b.c.code) - rank(a.c.code) : 0;
@@ -921,7 +900,7 @@ export function Explore({
             ) : (
               !destination && (
                 <a className="btn" href="#explore/history">
-                  2022–2026 교양·전공 전체 검색
+                  이전 대학요람 보기
                 </a>
               )
             )}
@@ -1091,10 +1070,10 @@ export function Explore({
       <small className="muted">
         {s && schedule && (schedule.simulation ? schedule.sourceTerm+" 분반으로 만든 모의 시간표입니다. " : "선택한 학기의 분반을 표시합니다. ")}
         {group === "교양 교차인정"
-          ? "2026 대학요람 기준 최대 2과목(6학점)까지 인정됩니다. 소속·학번별 인정 여부를 확인하세요."
-          : "2026년 수강편람에 분반이 있는 과목만 보여 줍니다. 2027년 개설은 연세포탈에서 확인하고, 목록에 없는 과목은 직접 입력하세요."}
+          ? "대학요람 기준 최대 2과목(6학점)까지 인정됩니다. 소속·학번별 인정 여부를 확인하세요."
+          : "2027-1학기 개설 예정 자료입니다. 최종 개설 여부와 학점은 연세포탈에서 확인하세요."}
         {group === "전체" &&
-          " 요람에서 찾은 과목은 추가 전에 학점과 이수 구분을 확인하세요."}
+          " 추가 전에 학점과 이수 구분을 확인하세요."}
         {field && " 관심 분야 관련도순으로 정렬합니다."}
       </small>
       {s && (
@@ -1105,7 +1084,7 @@ export function Explore({
         >
           <summary>
             {picked
-              ? "대학요람에서 선택한 과목 확인"
+              ? "선택한 과목 확인"
               : "목록에 없는 과목 직접 입력"}
           </summary>
           {picked && (
@@ -1246,32 +1225,11 @@ export function Explore({
         {rows.slice(0, limit).map(({ c, reason, seen, hit }) => {
           const included = s?.courses.some((x) => x.code === c.code);
           const options=s && !included ? sectionProps(c.code,c.credits) : undefined;
-          const ref = hit ? undefined : reference(c.code),
-            record = history[2026].records[c.code],
-            [url, source] = hit?.url
-              ? [
-                  hit.url,
-                  hit.year + " 대학요람",
-                ]
-              : ref?.page
-                ? sourceLink(c.code)
-                : record
-                  ? [bulletinLink(2026, record[2], record[3]), "2026 대학요람"]
-                  : program
-                    ? [
-                        bulletinLink(program.year, program.page ?? 195),
-                        "교과과정표",
-                      ]
-                    : sourceLink(c.code, s?.year);
+          const ref = reference(c.code);
           const opened = [...offeredTerms(c.code)]
             .sort()
             .map(([t, n]) => t.slice(5) + " " + n + "분반");
-          const status = [
-            opened.length ? "2026년 " + opened.join(" · ") : "2026년 개설 기록 없음",
-            c.offered?.length ? c.offered.join(" · ") + " 권장" : "",
-          ]
-            .filter(Boolean)
-            .join(" · ");
+          const status = "2027년 개설 예정 · " + opened.join(" · ");
           return (
             <div key={hit?.key ?? c.code} className="split result">
               <div>
@@ -1307,11 +1265,11 @@ export function Explore({
                   )}
                   <a
                     className="catalog-link"
-                    href={url}
+                    href={handbook}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    {source} <ExternalLink />
+                    수강편람 <ExternalLink />
                   </a>
                   {c.code && school?.features.syllabus && (
                     <SyllabusButton code={c.code} />

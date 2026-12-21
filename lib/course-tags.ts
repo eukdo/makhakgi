@@ -1,8 +1,8 @@
 // Course tags from 강의평 the owner copied and pasted, plus 동강 from the
-// 2026 section types. Shared by the browser and the server planner: no
+// available section types. Shared by the browser and the server planner: no
 // "use client", no network.
 import { z } from "zod";
-import modes from "./schools/yonsei/data/section-modes.json";
+import { spring, springTerm } from "./spring-2027";
 import type { Subject } from "./types";
 
 export const homeworkLevels = ["많음", "보통", "없음"] as const;
@@ -50,7 +50,9 @@ export const tagStore = z
 
 /** 학부대학 강의유형 codes: A1 대면, B1 대면+동영상, C1 실시간, C2 동영상+실시간, C3 100% 동영상. */
 export type SectionMode = "A1" | "B1" | "C1" | "C2" | "C3";
-const table = modes as Record<string, Record<string, SectionMode>>;
+const table: Record<string, Record<string, SectionMode>> = {
+  [springTerm]: Object.fromEntries(spring.filter(s => s.mode).map(s => [s.section, s.mode as SectionMode])),
+};
 export const modeLabel: Record<SectionMode, string> = {
   A1: "100% 대면",
   B1: "대면+동영상",
@@ -62,9 +64,9 @@ export function sectionMode(term: string, section: string) {
   return table[term]?.[section] as SectionMode | undefined;
 }
 export type VideoInfo = {
-  /** Some 2026 section is all online (동영상 or 실시간). */
+  /** Some section is all online (동영상 or 실시간). */
   full: boolean;
-  /** Some 2026 section mixes 대면 with 동영상 content. */
+  /** Some section mixes 대면 with 동영상 content. */
   blended: boolean;
   /** The course appears in the 강의유형 tables at all. */
   known: boolean;

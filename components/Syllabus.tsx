@@ -2,8 +2,6 @@
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { handbook, offerings, type SectionRow } from "@/lib/timetable";
-import { history, source } from "@/lib/history";
-import { sourceLink } from "@/lib/catalog";
 import { useNoticeFeed } from "./TimePlan";
 import "./syllabus.css";
 
@@ -55,10 +53,6 @@ export function CourseInfo({
 }) {
   const id = code.trim().toUpperCase();
   const list = offerings(id, notices);
-  const record = history[2026]?.records[id];
-  const [url, title] = record
-    ? [source(2026, record[2], record[3]), "2026 대학요람 개요"]
-    : sourceLink(id);
   return (
     <div className="stack course-info">
       <div>
@@ -72,14 +66,6 @@ export function CourseInfo({
         </p>
         <div className="row wrap">
           <SyllabusButton code={id} />
-          <a
-            className="catalog-link"
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {title} <ExternalLink />
-          </a>
         </div>
       </section>
       <section className="stack">
@@ -91,7 +77,7 @@ export function CourseInfo({
               <li key={o.term}>
                 <span>
                   {o.term} ·{" "}
-                  {o.source === "교양 공지" ? "교양 공지(실시간)" : "편람"} ·{" "}
+                  {o.source === "교양 공지" ? "교양 공지(실시간)" : o.source} ·{" "}
                   {o.sections.length}개 분반
                 </span>
                 <small className="muted">
@@ -103,7 +89,7 @@ export function CourseInfo({
                         "반 " +
                         s.time +
                         " " +
-                        s.campus,
+                        s.campus + (s.credits === null ? " · 학점 미확인" : "") + (s.conflict ? " · 출처 불일치" : ""),
                     )
                     .join(" · ")}
                   {o.sections.length > 6 &&

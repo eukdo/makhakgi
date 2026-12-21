@@ -234,7 +234,7 @@ export function design(d: Data, opt: Options, extra: DesignExtra = {}) {
     }
     if (opt.timetable && !schedule) {
       const label = s.year + "년 " + s.term;
-      if (opt.timetable.mode !== "auto")
+      if (opt.timetable.mode === "only")
         throw new Error(
           label +
             " 분반 자료가 없습니다. 해당 학기 편람을 가져오거나 설계 기간을 줄여 주세요.",

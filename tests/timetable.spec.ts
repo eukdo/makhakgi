@@ -15,7 +15,7 @@ test("모바일에서 편람 실분반 설계와 저장, 빈 시간 채우기 �
   const go = dialog.getByText("추천 계획 미리보기");
   await go.click();
   await expect(dialog.getByRole("alert")).toContainText("분반 자료가 없습니다");
-  await dialog.getByLabel("시작 연도").fill("2026");
+  await dialog.getByLabel("시간표 적용 방식").selectOption("practice");
   await dialog.getByLabel("피할 시간").fill("월1,2");
   await go.click();
   await expect(dialog.getByText(/시간 겹침 없음/)).toBeVisible();
@@ -27,7 +27,7 @@ test("모바일에서 편람 실분반 설계와 저장, 빈 시간 채우기 �
   await page.reload();
   await expect(page.getByText(/EEE\d+-\d+-\d+/).first()).toBeVisible();
   await expect(
-    page.getByText(/해당 학기 실제 분반 · 시간 겹침 없음/),
+    page.getByText(/해당 학기 개설 예정 분반 · 시간 겹침 없음/),
   ).toBeVisible();
   await expect(page.getByText(/개설과 시간 미확인/)).toHaveCount(0);
   await ai.click();
@@ -39,8 +39,8 @@ test("모바일에서 편람 실분반 설계와 저장, 빈 시간 채우기 �
   await page.keyboard.press("Escape");
   const count = await page.locator(".plan-course").count();
   for (const [from, to] of [
-    ["2026", "2028"],
-    ["2028", "2026"],
+    ["2027", "2028"],
+    ["2028", "2027"],
   ]) {
     await page.getByLabel(from + "년 1학기 수정").click();
     await dialog.getByLabel("수강 연도").fill(to);
@@ -48,7 +48,7 @@ test("모바일에서 편람 실분반 설계와 저장, 빈 시간 채우기 �
     await page
       .getByRole("button", {
         name:
-          to === "2026" ? "실제 분반 맞추기" : "2026년 기준 모의 시간표 적용",
+          "분반 맞추기",
       })
       .click();
     await expect(page.locator(".plan-course")).toHaveCount(count);
@@ -56,7 +56,7 @@ test("모바일에서 편람 실분반 설계와 저장, 빈 시간 채우기 �
     await expect(page.getByText(/분반 미배정/)).toHaveCount(0);
   }
 });
-test("기본 설정으로 2026년 2학기 실제 분반과 2027년 1학기 모의 시간표를 구분한다", async ({
+test("기본 설정으로 2027년 1학기 예정 분반과 2학기 미확인 상태를 구분한다", async ({
   page,
 }) => {
   await page.goto("/");
@@ -64,21 +64,21 @@ test("기본 설정으로 2026년 2학기 실제 분반과 2027년 1학기 모�
   await page.goto("/#planner");
   await page.getByRole("button", { name: "AI 수강 설계", exact: true }).click();
   const d = page.getByRole("dialog");
-  await d.getByLabel("시작 연도").fill("2026");
-  await d.getByLabel("시작 학기").selectOption("2학기");
+  await d.getByLabel("시작 연도").fill("2027");
+  await d.getByLabel("시작 학기").selectOption("1학기");
   await d.getByText("추천 계획 미리보기").click();
   await expect(
-    d.getByText(/해당 학기 실제 분반 · 시간 겹침 없음/),
+    d.getByText(/해당 학기 개설 예정 분반 · 시간 겹침 없음/),
   ).toBeVisible();
   await expect(
-    d.getByText(/2026-1학기 기준 모의 시간표 · 시간 겹침 없음/),
+    d.getByText(/2027-2학기 · 분반 자료 없음/),
   ).toBeVisible();
   await d.getByText("새 계획으로 저장").click();
   await page.reload();
   await expect(
-    page.getByText(/2026-1학기 기준 모의 시간표 · 시간 겹침 없음/),
+    page.getByText(/해당 학기 개설 예정 분반 · 시간 겹침 없음/),
   ).toBeVisible();
-  await expect(page.getByText(/개설과 시간 미확인/)).toHaveCount(0);
+  await expect(page.getByText(/2026-1학기 기준/)).toHaveCount(0);
 });
 test("성적표의 재수강을 제외하고 예상 사용과 취소를 구분한다", async ({
   page,
@@ -116,6 +116,7 @@ test("미공개 학기에 붙여넣은 분반 목록 안에서만 충돌을 피�
   const d = page.getByRole("dialog");
   await d.getByLabel("시작 연도").fill("2027");
   await d.getByLabel("설계 기간").selectOption("1");
+  await d.getByLabel("시간표 적용 방식").selectOption("only");
   await d.getByText(/최신 편람 가져오기/).click();
   await d
     .getByLabel("표 붙여넣기")

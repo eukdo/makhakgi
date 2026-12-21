@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type CSSProperties } from "react";
+import { springTerm } from "@/lib/spring-2027";
 import Papa from "papaparse";
 import {
   asSections,
@@ -34,8 +35,8 @@ export function useNoticeFeed() {
         const data = await r.json();
         const rows = asSections(
           data.groups.flatMap((g: { rows: unknown[] }) => g.rows),
-        );
-        if (!rows.length) throw Error();
+        ).filter(row => row[0] >= springTerm);
+        if (!rows.length) return set({rows, label: "최근 교양 공지 없음"});
         set({
           rows,
           label:
@@ -110,10 +111,10 @@ export function TimePlan({
             );
           } else items.push(...parse(await file.text()));
         }
-      const rows = asSections(items);
+      const rows = asSections(items).filter(row => row[0] >= springTerm);
       if (!rows.length)
         throw Error(
-          "읽을 수 있는 분반이 없습니다. 학기, 학정번호-분반-실습, 학점, 캠퍼스, 강의시간을 확인하세요.",
+          "2027-1학기 이후의 분반이 없습니다. 학기, 학정번호-분반-실습, 학점, 캠퍼스, 강의시간을 확인하세요.",
         );
       const merged = new Map(
         [...(t.imported ?? []), ...rows].map((row) => [row[0] + row[1], row]),
@@ -138,9 +139,9 @@ export function TimePlan({
           }
         >
           <option value="practice">
-            실제 분반 우선 · 없으면 2026년 기준 모의 설계
+            개설 예정 포함 · 이후 1학기는 모의 설계
           </option>
-          <option value="only">실제 분반이 있는 학기만 설계</option>
+          <option value="only">공지·가져온 분반이 있는 학기만 설계</option>
           <option value="auto">자료 없는 학기는 시간표 없이 과목만 추천</option>
         </select>
       </label>
@@ -152,7 +153,7 @@ export function TimePlan({
               ? "분반 자료 없음"
               : (schedule.simulation
                   ? schedule.sourceTerm + " 기준 모의 시간표"
-                  : "편람 반영") +
+                  : schedule.provisional ? "개설 예정" : "편람 반영") +
                 " · " +
                 schedule.count.toLocaleString() +
                 "분반"}
@@ -161,19 +162,17 @@ export function TimePlan({
       </div>
       {terms.some((x) => x.schedule?.simulation) && (
         <small className="muted">
-          자료가 없는 학기는 2026년 같은 학기 분반으로 겹침을 검사합니다. 실제
+          이후 1학기는 2027-1학기 개설 예정 분반으로 겹침을 검사합니다. 실제
           시간과 다를 수 있습니다.
         </small>
       )}
-      {t.mode === "auto" && terms.some((x) => !x.schedule) && (
+      {t.mode !== "only" && terms.some((x) => !x.schedule) && (
         <small className="warning">
-          예상 계획은 시간 검사를 하지 않습니다. 편람을 가져오거나 모의 설계를
-          고르세요.
+          예상 계획은 시간 검사를 하지 않습니다. 해당 학기 편람을 가져오세요.
         </small>
       )}
       <small className="muted">
-        {feed.label} · 전공 분반은 일부 학과만(2026.12.18 기준) · 시간 미정·폐강
-        제외
+        {feed.label} · 2027-1학기 GROW·공간대관 기준입니다. 학점·시간 미확인 및 출처 불일치 분반은 자동 배정에서 제외합니다.
       </small>
       <div className="ai-grid">
         <label>
@@ -335,7 +334,7 @@ export function TimePlan({
           <small className="muted">
             다섯 칸을 탭으로 구분하세요. 예시
             <br />
-            2026-1학기　BIZ1101-01-00　3　신촌　월7,8,수8
+            2027-1학기　BIZ1101-01-00　3　신촌　월7,8,수8
           </small>
           <button
             type="button"
@@ -540,7 +539,7 @@ export function Week({ s }: { s: Semester }) {
     sources.size > 1
       ? "서로 다른 학기 자료가 포함된 모의 시간표"
       : term === s.year + "-" + s.term
-        ? "해당 학기 실제 분반"
+        ? s.courses.some(c => c.meeting?.source === "개설 예정") ? "해당 학기 개설 예정 분반" : "해당 학기 실제 분반"
         : term + " 기준 모의 시간표";
   const status = collisionWarnings(s.courses).length
     ? "시간 겹침 있음"

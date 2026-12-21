@@ -89,20 +89,17 @@ describe("guessCourse", () => {
   });
 });
 
-describe("동강 from 2026 강의유형", () => {
-  it("knows fully online and blended 교양 sections", () => {
-    expect(sectionMode("2026-1학기", "YCA1101-12-00")).toBe("C3");
-    expect(sectionMode("2026-1학기", "YCA1101-02-00")).toBe("A1");
-    expect(videoInfo("YCA1101")).toEqual({
-      full: true,
-      blended: true,
-      known: true,
-    });
+describe("동강 from 2027-1", () => {
+  it("uses only current video information", () => {
+    expect(sectionMode("2026-1학기", "YCA1101-12-00")).toBeUndefined();
+    expect(sectionMode("2027-1학기", "AIC2100-01-00")).toBe("C3");
+    expect(sectionMode("2027-1학기", "EEE2010-02-00")).toBe("B1");
+    expect(videoInfo("EEE2010").blended).toBe(true);
     expect(videoInfo("CSI2103").known).toBe(false);
   });
   it("shows a 동강 chip without any review", () => {
     expect(
-      chipsFor(undefined, videoInfo("YCS1009")).map((c) => c.label),
+      chipsFor(undefined, videoInfo("AIC2100")).map((c) => c.label),
     ).toEqual(["동강"]);
   });
 });

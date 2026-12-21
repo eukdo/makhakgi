@@ -32,7 +32,7 @@ test("과목 추가에서 다른 학과와 학점 미확인 교양을 검색하�
   await modal.getByText("저장", { exact: true }).click();
   await expect(page.getByText("총 1과목")).toBeVisible();
 });
-test("학기별 과목 추가 검색에서 전 학과 요람을 바로 사용한다", async ({
+test("학기별 과목 추가 검색에서 2027-1 개설 예정 과목을 사용한다", async ({
   page,
 }) => {
   await page.goto("/#planner");
@@ -50,7 +50,7 @@ test("학기별 과목 추가 검색에서 전 학과 요람을 바로 사용한
   await expect(dlg.getByText("검색 결과 0개")).toBeVisible();
   const emptyBox = await dlg.boundingBox();
   expect(emptyBox).toEqual(initialBox);
-  // 2026년에 열리지 않은 옛 과목은 계획 목록에 나오지 않는다.
+  // 개설 예정 목록에 없는 옛 과목은 계획 목록에 나오지 않는다.
   await input.fill("HUM2046");
   await expect(dlg.getByText("검색 결과 0개")).toBeVisible();
   await input.fill("ECO1001");

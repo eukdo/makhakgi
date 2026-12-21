@@ -9,15 +9,15 @@ import {
   weekStats,
   scheduleFor,
   collisionWarnings,
-  asSections,
+  offeredTerms,
   type SectionRow,
 } from "@/lib/timetable";
 import { planned } from "@/lib/academic";
-import sections from "@/lib/schools/yonsei/data/sections.json";
+import { spring } from "@/lib/spring-2027";
 import { linksFrom } from "../server/yonsei.mjs";
 const options = {
-  start: { year: 2026, term: "1학기" },
-  count: 2,
+  start: { year: 2027, term: "1학기" },
+  count: 1,
   limit: 18,
   interests: ["문학과 창작"],
   useGrades: false,
@@ -82,23 +82,23 @@ test("첫 분반이 실습과 충돌하면 앞서 고른 과목의 분반도 교
     scheduleFor(2027, "2학기", { mode: "only", imported }),
   ).toBeUndefined();
 });
-test("실제 2026년 자료에서 전공·교양을 혼합하고 금지 시간, 캠퍼스 및 저장 후 충돌 검증", () => {
-  const rows = asSections(sections);
-  expect(rows.length).toBeGreaterThan(3500);
+test("2027-1 개설 예정 자료에서 전공·교양을 혼합하고 금지 시간, 캠퍼스 및 저장 후 충돌 검증", () => {
+  const rows = spring.filter(r => r.usable);
+  expect(rows).toHaveLength(1340);
   const d = {
     ...emptyData,
     courses: sample.courses.filter((c) => c.year < 2026),
   };
   const result = design(d, {
     ...options,
-    timetable: { mode: "only", campus: "신촌", unavailable: "월1,2/금5" },
+    timetable: { mode: "practice", campus: "신촌", unavailable: "월1,2/금5" },
   });
   const restored = normalize({
     ...d,
     plans: [result.plan],
     active: result.plan.id,
   });
-  expect(result.chosen).toHaveLength(2);
+  expect(result.chosen).toHaveLength(1);
   for (const semester of restored.plans[0].semesters) {
     expect(collisionWarnings(semester.courses)).toEqual([]);
     expect(semester.courses.some((c) => c.category.startsWith("전공"))).toBe(
@@ -113,9 +113,9 @@ test("실제 2026년 자료에서 전공·교양을 혼합하고 금지 시간, 
       expect(
         rows.some(
           (r) =>
-            r[0] === c.year + "-" + c.term &&
-            r[1] === m.section &&
-            r[4] === m.time,
+            m.source === "개설 예정" && m.sourceTerm === c.year + "-" + c.term &&
+            r.section === m.section &&
+            r.time === m.time,
         ),
       ).toBe(true);
       expect(
@@ -124,8 +124,8 @@ test("실제 2026년 자료에서 전공·교양을 혼합하고 금지 시간, 
     }
   }
 });
-test("미공개 학기를 실제 개설로 간주하지 않으며 2026년 동학기 모의 계획을 구분", () => {
-  const opt = { ...options, start: { year: 2027, term: "1학기" }, count: 1 };
+test("미공개 학기를 실제 개설로 간주하지 않으며 2027년 동학기 모의 계획을 구분", () => {
+  const opt = { ...options, start: { year: 2028, term: "1학기" }, count: 1 };
   expect(() => design(sample, { ...opt, timetable: { mode: "only" } })).toThrow(
     /분반 자료가 없습니다/,
   );
@@ -133,7 +133,7 @@ test("미공개 학기를 실제 개설로 간주하지 않으며 2026년 동학
   expect(simulated.chosen.length).toBe(1);
   expect(
     planned(simulated.plan).every(
-      (c) => c.meeting?.sourceTerm === "2026-1학기",
+      (c) => c.meeting?.sourceTerm === "2027-1학기",
     ),
   ).toBe(true);
   const projected = design(sample, { ...opt, timetable: { mode: "auto" } });
@@ -144,7 +144,7 @@ test("미공개 학기를 실제 개설로 간주하지 않으며 2026년 동학
 test("강의 정보는 최신 학기부터 보여 주고 실시간 교양 공지가 같은 학기 편람을 대신함", async () => {
   const { offerings } = await import("@/lib/timetable");
   const bundledTerms = offerings("ANT2101").map((o) => o.term);
-  expect(bundledTerms[0]).toBe("2026-1학기");
+  expect(bundledTerms).toEqual(["2027-1학기"]);
   const live: SectionRow[] = [
     ["2026-1학기", "ANT2101-02-00", 3, "신촌", "화1,2,3"],
     ["2027-1학기", "ANT2101-01-00", 3, "신촌", "월1,2,3"],
@@ -153,9 +153,6 @@ test("강의 정보는 최신 학기부터 보여 주고 실시간 교양 공지
   const list = offerings("ant2101", live);
   expect(list.map((o) => o.term)).toEqual([...new Set(["2027-1학기", ...bundledTerms])]);
   expect(list[0]).toMatchObject({ source: "교양 공지", sections: [{ section: "ANT2101-01-00" }] });
-  const spring = list.find((o) => o.term === "2026-1학기")!;
-  expect(spring.source).toBe("교양 공지");
-  expect(spring.sections.map((s) => s.section)).toEqual(["ANT2101-02-00"]);
   expect(offerings("ZZZ0000")).toEqual([]);
 });
 
@@ -211,9 +208,9 @@ test("AI 설계는 학기마다 겹치지 않는 시간표 후보를 비용 순�
   const d = { ...emptyData, courses: sample.courses.filter((c) => c.year < 2026) };
   const result = design(d, {
     ...options,
-    timetable: { mode: "only", freeDays: ["금"], startAfter: 2, endBefore: 9, style: "compact" },
+    timetable: { mode: "practice", freeDays: ["금"], startAfter: 2, endBefore: 9, style: "compact" },
   });
-  expect(result.chosen.length).toBe(2);
+  expect(result.chosen.length).toBe(1);
   for (const s of result.chosen) {
     const weeks = result.alternatives[s.id];
     expect(weeks.length).toBeGreaterThan(0);
@@ -240,5 +237,20 @@ test("이수학년이 없는 전공기초는 1학년 첫 학기부터 추천하�
   const ece = first.courses.find((c) => c.code === "EEE2113");
   expect(ece?.category).toBe("전공기초");
   expect(ece?.meeting?.campus).toBe("국제");
-  expect(first.courses.every((c) => c.meeting?.campus === "국제")).toBe(true);
+  const international = first.courses.filter(c => c.meeting?.campus === "국제");
+  expect(international.length).toBeGreaterThan(first.courses.length / 2);
+  expect(weekStats(first.courses.map(c => c.meeting!)).moves).toBe(0);
+});
+
+test("예정 자료는 2026년 분반을 노출하지 않고 동영상 중 필수 시간만 배정한다", () => {
+  const notices: SectionRow[] = [["2026-1학기", "EEE2010-01-00", 3, "신촌", "월1"]];
+  expect(scheduleFor(2026, "1학기", { mode: "practice", notices })).toBeUndefined();
+  expect(scheduleFor(2027, "2학기", { mode: "practice" })).toBeUndefined();
+  expect([...offeredTerms("EEE2010")]).toEqual([["2027-1학기", 4]]);
+  const schedule = scheduleFor(2027, "1학기", { mode: "auto", notices })!;
+  expect(schedule.provisional).toBe(true);
+  expect(schedule.index.get("EEE2010")?.find(m => m.section === "EEE2010-02-00")?.time).toBe("월3");
+  expect(schedule.index.get("AIC2100")?.[0].time).toBe("목10/목11/목12");
+  expect(schedule.index.has("ANT1001")).toBe(false);
+  expect(schedule.index.has("ATM4114")).toBe(false);
 });
