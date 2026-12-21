@@ -70,5 +70,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --title "막학기 PC $GITHUB_REF_NAME" release/*.exe release/*.exe.blockmap release/latest.yml
+          # A release published from the GitHub web page creates the tag first;
+          # then attach the files to it instead of creating a second release.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+              release/*.exe release/*.exe.blockmap release/latest.yml
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease=false --latest
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+              --title "막학기 PC $GITHUB_REF_NAME" release/*.exe release/*.exe.blockmap release/latest.yml
+          fi
