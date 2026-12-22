@@ -53,4 +53,7 @@ test("계획용 검색은 개설 예정 자료의 과목명과 학점만 사용�
   expect(searchSubjects("MAT2017", 2027, catalog)[0].c.credits).toBe(3);
   expect(searchSubjects("ATM4114", 2027, catalog)[0].c.credits).toBe(-1);
   expect(searchSubjects("인공지능프로그래밍", 2027, catalog)[0].c.code).toBe("AIC2100");
+  // Renamed courses are still found by their old name, after exact matches.
+  const old = searchSubjects("기초인공지능", 2027, catalog).find(h => h.c.code === "EEE3314");
+  expect(old).toMatchObject({ c: { name: "머신러닝" }, alias: "기초인공지능" });
 });

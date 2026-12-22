@@ -38,15 +38,15 @@ test("계획, 과목 이동, 예상 성적과 졸업요건", async ({ page }) =>
     await page.getByText("학기 저장").click();
   }
   await page.getByText("과목 탐색", { exact: true }).click();
-  await page.getByLabel("과목명 또는 학정번호 검색").fill("EEE3310");
-  await page.getByLabel("제어공학 추가", { exact: true }).click();
+  await page.getByLabel("과목명 또는 학정번호 검색").fill("EEE3530");
+  await page.getByLabel("컴퓨터구조 추가", { exact: true }).click();
   await expect(page.getByText("추가됨")).toBeVisible();
   await page.getByRole("button", { name: "수강·시간표", exact: true }).click();
-  await page.getByLabel("제어공학 이동", { exact: true }).click();
+  await page.getByLabel("컴퓨터구조 이동", { exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /년/ }).click();
   await page.getByText("학점 시뮬레이터", { exact: true }).click();
   await page
-    .getByLabel("제어공학 예상 성적", { exact: true })
+    .getByLabel("컴퓨터구조 예상 성적", { exact: true })
     .selectOption("A0");
   await page.getByLabel("목표 평점").fill("4.3");
   await expect(page.getByText("현재 조건에서 달성 불가")).toBeVisible();

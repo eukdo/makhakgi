@@ -49,19 +49,30 @@ export function gradTerms(today = seoulToday()): GradTerm[] {
 export const termLabel = (t: GradTerm) =>
   t.slice(0, 4) + "년 " + +t.slice(5) + "월 졸업";
 
+/** 졸업신청 최종 확인·변경 기간, 교무처 공지로 확인한 학기만. */
+export const FINAL_APPLY: Partial<Record<GradTerm, { when: string; url: string }>> = {
+  "2027-02": {
+    when: "최종 2026년 12월 29일 09:00 ~ 2027년 1월 5일 17:00",
+    url: "https://www.yonsei.ac.kr/bbs/sc/58/944986/artclView.do",
+  },
+};
+
 /** 졸업 학기 기준 주요 일정(예년 연세대 학사 일정). */
 export function schedule(term: GradTerm) {
   const y = +term.slice(0, 4);
   return term.endsWith("02")
     ? {
         lastTerm: y - 1 + "년 2학기",
-        apply: y - 1 + "년 9~11월 (최종 확인은 보통 10월 말~11월 초)",
+        apply:
+          FINAL_APPLY[term]?.when ??
+          "2학기 말 공지로 확인 (2027년 2월 졸업은 12월 29일~1월 5일이었어요)",
         result: y + "년 2월 첫 주",
         ceremony: y + "년 2월 말",
       }
     : {
         lastTerm: y + "년 1학기",
-        apply: y + "년 3~5월 (최종 확인은 보통 4월 말~5월 초)",
+        apply:
+          FINAL_APPLY[term]?.when ?? "1학기 말 공지로 확인",
         result: y + "년 8월 첫 주",
         ceremony: y + "년 8월 말",
       };
@@ -166,9 +177,11 @@ export function gradSteps(data: Data, state: GradState): Step[] {
       id: "apply",
       title: "졸업신청",
       detail:
-        "포털 → 학사정보시스템 → 졸업 → 졸업신청. 부전공·복수전공이 없으니 단일전공으로 저장하면 돼요.",
+        "포털 → 학사정보시스템 → 졸업 → 졸업신청. 부전공·복수전공이 없으니 단일전공으로 저장하면 돼요. 최종 기간이 지나면 신청도 변경도 할 수 없어요.",
       when: when.apply,
-      link: { label: "연세포털", url: PORTAL },
+      link: FINAL_APPLY[term]
+        ? { label: "졸업신청 공지", url: FINAL_APPLY[term].url }
+        : { label: "연세포털", url: PORTAL },
     },
     {
       id: "result",

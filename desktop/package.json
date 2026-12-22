@@ -1,7 +1,7 @@
 {
   "name": "makhakgi-desktop",
   "productName": "막학기",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "막학기 데스크톱 앱: 연세 포털 로그인을 이어 쓰는 개인용 학교생활 앱",
   "private": true,
   "main": "main.js",

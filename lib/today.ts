@@ -34,11 +34,24 @@ export function greeting(hour: number) {
   return "하루 마무리, 내일 일정만 확인해요";
 }
 
+/**
+ * Approximate class weeks per semester (Yonsei 개강 3월 초 / 9월 1일,
+ * 종강 6월·12월 셋째 주), through the last day of finals.
+ */
+export function termRange(year: number, term: string) {
+  return term === "1학기"
+    ? { start: `${year}-03-02`, end: `${year}-06-21` }
+    : { start: `${year}-09-01`, end: `${year}-12-21` };
+}
+
 /** The semester running now, or null during a break. */
 export function currentTerm(now = new Date()) {
-  const { year, month } = seoulNow(now);
-  if (month >= 3 && month <= 6) return { year, term: "1학기" };
-  if (month >= 9 && month <= 12) return { year, term: "2학기" };
+  const { year, month, date } = seoulNow(now);
+  const today = [year, month, date].map((n) => String(n).padStart(2, "0")).join("-");
+  for (const term of ["1학기", "2학기"]) {
+    const { start, end } = termRange(year, term);
+    if (start <= today && today <= end) return { year, term };
+  }
   return null;
 }
 

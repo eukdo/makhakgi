@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duration, nextClass, type ClassBlock } from "@/lib/today";
+import { currentTerm, duration, nextClass, type ClassBlock } from "@/lib/today";
 import {
   SHUTTLES,
   nextDepartures,
@@ -67,6 +67,9 @@ describe("셔틀", () => {
     expect(winter.schedule?.label).toBe("2026학년도 겨울방학");
     expect(nextDepartures(winter.schedule!, "신촌", winter.minute)).toEqual([
       "11:00",
+      "17:30",
+    ]);
+    expect(nextDepartures(winter.schedule!, "국제", winter.minute)).toEqual([
       "12:30",
       "17:30",
     ]);
@@ -145,5 +148,13 @@ describe("무악학사 주간식단", () => {
       "https://dorm.yonsei.ac.kr/editorFile/2dd6d440.jpg",
       "https://dorm.yonsei.ac.kr/editorFile/623e.JPG",
     ]);
+  });
+});
+
+describe("종강", () => {
+  it("stops the running semester after finals", () => {
+    expect(currentTerm(kst("2026-12-21T10:00"))).toEqual({ year: 2026, term: "2학기" });
+    expect(currentTerm(kst("2026-12-22T10:00"))).toBeNull();
+    expect(currentTerm(kst("2027-03-02T10:00"))).toEqual({ year: 2027, term: "1학기" });
   });
 });
