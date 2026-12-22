@@ -120,6 +120,20 @@ test("홈: 다음 수업, 강의실, 국제캠 셔틀, 학식", async ({ page })
       },
     }),
   );
+  const hall = (name: string, item: string) => ({
+    campus: "신촌",
+    name,
+    hours: "점심 : 11:00~14:00",
+    corners: [{ name: "중식", items: [{ name: item, price: "6,500원" }] }],
+  });
+  await page.route("**/api/campus-menu", (r) =>
+    r.fulfill({
+      json: {
+        week: "2026-12-14",
+        days: Array(7).fill([hall("맛나샘", "순두부짬뽕탕"), hall("무악2학사", "오돈두루치기")]),
+      },
+    }),
+  );
   await page.goto("/");
   const next = page.getByRole("status").filter({ hasText: "다음 수업" });
   await expect(next).toContainText("디지털집적회로");
@@ -139,6 +153,9 @@ test("홈: 다음 수업, 강의실, 국제캠 셔틀, 학식", async ({ page })
   await expect(
     page.getByRole("link", { name: /무악학사 식당 주간식단/ }),
   ).toBeVisible();
+  await expect(page.getByText("순두부짬뽕탕")).toBeVisible();
+  await page.getByRole("button", { name: "무악2학사" }).click();
+  await expect(page.getByText("오돈두루치기")).toBeVisible();
   const axe = await new AxeBuilder({ page }).include("main").analyze();
   expect(
     axe.violations.filter(
