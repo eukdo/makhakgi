@@ -23,12 +23,47 @@ export type ShuttleSchedule = {
   /** Inclusive, Korea time, YYYY-MM-DD. */
   from: string;
   until: string;
+  /** Service end when morning departures change mid-season. */
+  serviceUntil?: string;
   source: string;
   /** Shown under the times when part of the timetable could not be checked. */
   note?: string;
   /** Departure times "HH:MM" from each stop. */
   departures: Partial<Record<ShuttleStop, string[]>>;
 };
+
+// The dorm notice lists 08:xx departures only from Dec 23, with a change on Jan 20.
+function winterDorm(from: string, until: string, morning: string[]): ShuttleSchedule {
+  const afternoon = [13, 14, 15, 16, 17, 18];
+  return {
+    route: "무악",
+    label: "2026학년도 겨울방학 생활관",
+    from, until, serviceUntil: "2027-02-26",
+    source: "https://dorm.yonsei.ac.kr/board/?id=foodbus&idx=9198&mode=V&p=1",
+    note: (morning.length ? "" : "12월 22일 오전 8시대는 공지에 시간이 없습니다. ") +
+      "오전은 무악학사 출발만 운행합니다. 백양누리 첫차는 12:40입니다.",
+    departures: {
+      무악학사: [
+        ...morning,
+        ...["09","10","11"].flatMap(h => ["15","30","45"].map(m => h + ":" + m)),
+        "12:30", "12:45",
+        ...afternoon.flatMap(h => ["00","15","30","45"].map(m => h + ":" + m)),
+        "20:35", "20:45", "21:05", "21:15", "21:35", "21:45",
+        "22:05", "22:10", "22:25", "22:30", "22:45", "22:50",
+        "23:05", "23:07", "23:17", "23:22", "23:32", "23:37",
+      ],
+      백양누리: [
+        "12:40", "12:55",
+        ...afternoon.flatMap(h => ["10","25","40","55"].map(m => h + ":" + m)),
+        "20:20", "20:30", "20:50", "21:00", "21:20", "21:30", "21:50",
+        "22:00", "22:10", "22:20", "22:30", "22:40", "22:50",
+        "23:00", "23:10", "23:15", "23:25", "23:30", "23:40", "23:45",
+      ],
+    },
+  };
+}
+
+const winterHolidays = new Set(["2026-12-25", "2027-01-01", "2027-02-08", "2027-02-09"]);
 
 /**
  * Official timetables from the school's notice board. Weekdays only; no
@@ -102,6 +137,11 @@ export const SHUTTLES: ShuttleSchedule[] = [
       ],
     },
   },
+  winterDorm("2026-12-22", "2026-12-22", []),
+  winterDorm("2026-12-23", "2027-01-19", [
+    "08:05", "08:10", "08:20", "08:25", "08:35", "08:40", "08:45",
+  ]),
+  winterDorm("2027-01-20", "2027-02-26", ["08:15", "08:30", "08:45"]),
 ];
 
 /** Seat reservation and the latest timetables. */
@@ -134,6 +174,7 @@ export function shuttleToday(now = new Date(), route: ShuttleRoute = "국제캠"
   );
   if (!schedule)
     return { schedule: undefined, reason: "noSchedule" as const, minute: 0 };
+  if (winterHolidays.has(today)) return { schedule, reason: "holiday" as const, minute: 0 };
   if (n.weekday > 4) return { schedule, reason: "weekend" as const, minute: 0 };
   return {
     schedule,

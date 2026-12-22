@@ -1,4 +1,4 @@
-import { spring, springSubjects, springSource, springTerm } from "./spring-2027";
+import { spring, springSections, springSubjects, springSource, springTerm } from "./spring-2027";
 import { periods, sectionRow } from "./section-rows.mjs";
 import type { Course, Subject } from "./types";
 import { historicSubject } from "./history";
@@ -87,8 +87,20 @@ function slotCost(slots: number[]) {
   return cost;
 }
 const plannedRows: SectionRow[] = spring.flatMap((s) =>
-  s.usable && s.credits !== null ? [[springTerm, s.section, s.credits, s.campus, s.time]] : [],
+  s.usable || s.manual ? [[springTerm, s.section, s.credits ?? -1, s.campus, s.time]] : [],
 );
+
+export function plannedSection(m: Meeting) {
+  if (m.source === springSource && m.sourceTerm === springTerm)
+    return springSections.get(m.section);
+}
+
+// A manually confirmed section may be kept when filling an existing plan.
+export function matchesCredits(slot: Slot, credits: number, fixed?: string) {
+  if (fixed && fixed !== slot.section) return false;
+  if (!fixed && plannedSection(slot)?.manual) return false;
+  return slot.credits === credits || (slot.credits < 0 && credits > 0);
+}
 
 export function scheduleFor(
   year: number,
@@ -177,7 +189,7 @@ export function scheduleFor(
     sourceTerm,
     simulation: key !== sourceTerm,
     provisional: [...rows.values()].some(r => r.source === springSource),
-    count: rows.size,
+    count: [...rows.values()].filter(({row, source}) => source !== springSource || !springSections.get(row[1])?.manual).length,
   };
 }
 type Schedule = NonNullable<ReturnType<typeof scheduleFor>>;
@@ -291,8 +303,7 @@ export function arrangements(
         schedule.index.get(c.code)?.filter((x) => {
           const id = x.mask + x.campus;
           if (
-            x.credits !== c.credits ||
-            (fixed && x.section !== fixed) ||
+            !matchesCredits(x, c.credits, fixed) ||
             seen.has(id)
           )
             return false;
@@ -392,7 +403,9 @@ export function timetablePool(
 ) {
   const byCode = new Map(pool.map((c) => [c.code, c]));
   if (includeGeneral)
-    for (const [code, choices] of schedule.index) {
+    for (const [code, all] of schedule.index) {
+      const choices = all.filter(s => !plannedSection(s)?.manual);
+      if (!choices.length) continue;
       if (byCode.has(code) || !/^(YC|UC)/.test(code)) continue;
       const known = historicSubject(code, 2026);
       if (
@@ -405,7 +418,7 @@ export function timetablePool(
       byCode.set(code, { ...known, credits: choices[0].credits, yearLevel: 1 });
     }
   return [...byCode.values()].flatMap(c => {
-    const sections = schedule.index.get(c.code);
+    const sections = schedule.index.get(c.code)?.filter(s => !plannedSection(s)?.manual);
     if (!sections?.length) return [];
     const current = springSubjects.get(c.code);
     if (current && sections.every(s => s.source === springSource)) {
@@ -439,7 +452,7 @@ export function meetingText(c: Course) {
 export type Offering = {
   term: string;
   source: Meeting["source"];
-  sections: { section: string; credits: number | null; conflict?: boolean; campus: string; time: string }[];
+  sections: { section: string; credits: number | null; creditYear?: number; conflict?: boolean; campus: string; time: string }[];
 };
 // Live notices replace scheduled offerings for the same subject and term.
 export function offerings(code: string, notices: SectionRow[] = []) {

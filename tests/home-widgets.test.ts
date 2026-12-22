@@ -86,9 +86,22 @@ describe("셔틀", () => {
     ]);
     // 13–18시 every 10 minutes from :05, both ends.
     expect(night.schedule!.departures.백양누리).toContain("18:55");
-    expect(shuttleToday(kst("2026-12-23T10:00"), "무악").reason).toBe(
-      "noSchedule",
-    );
+  });
+  it("uses the official winter dorm schedule on both sides of Jan 20", () => {
+    const dorm = (date: string) => shuttleToday(kst(date+"T08:00"), "무악");
+    const morning = (date: string) => nextDepartures(dorm(date).schedule!, "무악학사", 480, 4);
+    expect(morning("2026-12-22")[0]).toBe("09:15");
+    expect(morning("2026-12-23")).toEqual(["08:05","08:10","08:20","08:25"]);
+    expect(morning("2027-01-19")[0]).toBe("08:05");
+    expect(morning("2027-01-20")).toEqual(["08:15","08:30","08:45","09:15"]);
+    const s = dorm("2027-02-26").schedule!;
+    expect(nextDepartures(s,"백양누리",480)).toEqual(["12:40","12:55","13:10"]);
+    expect(nextDepartures(s,"무악학사",18*60+46)).toEqual(["20:35","20:45","21:05"]);
+    expect(s.departures.무악학사?.at(-1)).toBe("23:37");
+    expect(s.departures.백양누리?.at(-1)).toBe("23:45");
+    expect(dorm("2026-12-25").reason).toBe("holiday");
+    expect(dorm("2027-02-09").reason).toBe("holiday");
+    expect(dorm("2027-02-27").reason).toBe("noSchedule");
   });
   it("picks the last shuttle that reaches a 국제캠 class in time", () => {
     // 13:00 class − 80 min ride → leave by 11:40 → 11:30.

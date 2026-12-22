@@ -10,6 +10,8 @@ import {
   scheduleFor,
   collisionWarnings,
   offeredTerms,
+  sectionChoices,
+  timetablePool,
   type SectionRow,
 } from "@/lib/timetable";
 import { planned } from "@/lib/academic";
@@ -84,7 +86,7 @@ test("첫 분반이 실습과 충돌하면 앞서 고른 과목의 분반도 교
 });
 test("2027-1 개설 예정 자료에서 전공·교양을 혼합하고 금지 시간, 캠퍼스 및 저장 후 충돌 검증", () => {
   const rows = spring.filter(r => r.usable);
-  expect(rows).toHaveLength(1340);
+  expect(rows).toHaveLength(1692);
   const d = {
     ...emptyData,
     courses: sample.courses.filter((c) => c.year < 2026),
@@ -252,5 +254,28 @@ test("예정 자료는 2026년 분반을 노출하지 않고 동영상 중 필�
   expect(schedule.index.get("EEE2010")?.find(m => m.section === "EEE2010-02-00")?.time).toBe("월3");
   expect(schedule.index.get("AIC2100")?.[0].time).toBe("목10/목11/목12");
   expect(schedule.index.has("ANT1001")).toBe(false);
-  expect(schedule.index.has("ATM4114")).toBe(false);
+  expect(arrange(subjectsFor(["ATM4114"]), schedule)).toBeUndefined();
+});
+
+test("대관 학점 누락 873분반 모두 직접 선택 가능하고 자동 배정은 검증된 학점만 사용한다", () => {
+  const schedule = scheduleFor(2027, "1학기", { mode: "practice", weekend: true })!;
+  const missing = spring.filter(s => s.missingInSource);
+  expect(missing).toHaveLength(873);
+  expect(missing.filter(r => r.creditYear)).toHaveLength(369);
+  const visible = new Set([...schedule.index.keys()].flatMap(code =>
+    sectionChoices(schedule, code, []).map(x => x.meeting.section)));
+  expect(missing.filter(s => !visible.has(s.section))).toEqual([]);
+  const choices = sectionChoices(schedule, "MAT2017", []);
+  expect(choices.map(x => [x.meeting.section, x.meeting.time, x.credits])).toEqual([
+    ["MAT2017-01-00", "화4/목5/목6", 3],
+    ["MAT2017-02-00", "월1/월2/수2", 3],
+  ]);
+  expect(arrange(subjectsFor(["MAT2017"]),schedule)).toHaveLength(1);
+  expect(sectionChoices(schedule, "MAT2016", [])).toHaveLength(17);
+  const manual = subjectsFor(["BIO1102"]);
+  expect(timetablePool(manual, schedule, false)).toEqual([]);
+  expect(arrange(manual,schedule)).toBeUndefined();
+  expect(arrange(manual,schedule,new Map([["BIO1102","BIO1102-01-00"]]))?.[0].time).toBe("월3/월4");
+  expect(periods("월20:30~22:00")).toEqual(periods("월12,13"));
+  expect(periods("토13:20~14:00/토14:00~15:00")).toEqual(periods("토5,6"));
 });

@@ -69,3 +69,25 @@ test("학기별 과목 추가 검색에서 2027-1 개설 예정 과목을 사용
   await dlg.getByText("계획에 추가", { exact: true }).click();
   await expect(page.getByLabel("한국어문학의이해 이동")).toBeVisible();
 });
+
+test("학점이 비어 있던 대관 분반에 요람 학점과 직접 입력을 구분한다", async ({page}) => {
+  await page.clock.setFixedTime(new Date("2026-12-23T01:00:00Z"));
+  await page.route("**/api/yonsei", route => route.fulfill({status:503,body:""}));
+  await page.goto("/#planner");
+  await page.getByText("학기 추가", { exact: true }).click();
+  await page.getByText("학기 저장").click();
+  await page.getByText("과목 추가", { exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByLabel("과목명 또는 학정번호 검색");
+  await input.fill("MAT2017");
+  const choices = dialog.getByLabel("MAT2017 분반 선택");
+  await expect(choices.locator("option")).toHaveCount(3);
+  await expect(choices.locator("option").nth(1)).toContainText("요람 3학점");
+  await choices.selectOption("MAT2017-02-00");
+  await expect(choices).toHaveValue("MAT2017-02-00");
+  await input.fill("BIO1102");
+  const unconfirmed = dialog.getByLabel("BIO1102 분반 선택");
+  await unconfirmed.selectOption("BIO1102-01-00");
+  await expect(unconfirmed).toHaveValue("BIO1102-01-00");
+  await expect(dialog.getByText("학점을 직접 확인해 입력하세요.")).toBeVisible();
+});

@@ -1,4 +1,4 @@
-import { periods } from "./section-rows.mjs";
+import { periods, clockRanges } from "./section-rows.mjs";
 import { activePlan, upcoming } from "./academic";
 import type { Course, Data } from "./types";
 
@@ -47,6 +47,11 @@ export function blocks(
   c: Pick<Course, "name" | "code" | "meeting">,
 ): ClassBlock[] {
   if (!c.meeting) return [];
+  const ranges = clockRanges(c.meeting.time);
+  if (ranges.length) return ranges.map(({day,start,end}) => ({
+    day, name: c.name, code: c.code, campus: c.meeting!.campus,
+    start: start / 60, end: end / 60,
+  }));
   const byDay = new Map<number, number[]>();
   for (const slot of periods(c.meeting.time) as number[]) {
     const day = Math.floor(slot / 32),

@@ -50,6 +50,7 @@ test("계획용 검색은 개설 예정 자료의 과목명과 학점만 사용�
   const hits = searchSubjects("", 2027, catalog);
   expect(hits).toHaveLength(1458);
   expect(hits.every(h => !h.year && !h.url)).toBe(true);
+  expect(searchSubjects("MAT2017", 2027, catalog)[0].c.credits).toBe(3);
   expect(searchSubjects("ATM4114", 2027, catalog)[0].c.credits).toBe(-1);
   expect(searchSubjects("인공지능프로그래밍", 2027, catalog)[0].c.code).toBe("AIC2100");
 });

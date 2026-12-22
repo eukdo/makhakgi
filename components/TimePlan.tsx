@@ -172,7 +172,7 @@ export function TimePlan({
         </small>
       )}
       <small className="muted">
-        {feed.label} · 2027-1학기 GROW·공간대관 기준입니다. 학점·시간 미확인 및 출처 불일치 분반은 자동 배정에서 제외합니다.
+        {feed.label} · 2027-1학기 GROW·공간대관 기준입니다. 누락된 학점은 학정번호와 과목명이 일치하는 요람에서 보충합니다. 학점 미확인·출처 불일치·분 단위 대관은 직접 선택하세요.
       </small>
       <div className="ai-grid">
         <label>
@@ -497,7 +497,7 @@ export function WeekGrid({ courses }: { courses: Course[] }) {
           <b>{b.course.name}</b>
           {b.end > b.start && (
             <small>
-              {mixed ? b.course.meeting!.campus : clock(b.start)}
+              {b.course.meeting!.time.includes(":") ? b.course.meeting!.time.split("/").find(t => t.startsWith(weekdays[b.day]))?.split("~")[0].slice(1) : mixed ? b.course.meeting!.campus : clock(b.start)}
             </small>
           )}
         </span>

@@ -25,7 +25,7 @@ const courses = z
       department: z.string().max(120).optional(),
       meeting: z
         .object({
-          section: z.string().regex(/^[A-Z]{2,5}\d{4}-\d{2,3}-\d{2,3}$/),
+          section: z.string().regex(/^[A-Z]{2,5}\d{3,4}-\d{2,3}-\d{2,3}$/),
           time: z.string().min(1).max(160),
           campus: z.enum(["신촌", "국제", "온라인"]),
           sourceTerm: z.string().regex(/^20\d{2}-[12]학기$/),

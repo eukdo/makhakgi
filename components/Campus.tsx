@@ -70,7 +70,7 @@ export const shortDate = (date: string) => {
   const w = DAYS[(new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7];
   return m + "." + d + " (" + w + ")";
 };
-const hhmm = (h: number) => String(Math.floor(h)).padStart(2, "0") + ":00";
+const hhmm = (h: number) => hhmmMin(Math.round(h * 60));
 const hhmmMin = (m: number) =>
   String(Math.floor(m / 60)).padStart(2, "0") +
   ":" +
@@ -507,7 +507,7 @@ function ShuttlePanel({ data, notices }: { data: Data; notices: Notice[] }) {
             ? "방학 시간표는 학교 공지에 올라와요."
             : "방학 중 운행은 학사 게시판 공지를 확인해 주세요."}
         </p>
-      ) : today.reason === "weekend" ? (
+      ) : today.reason === "weekend" || today.reason === "holiday" ? (
         <p className="muted">주말과 공휴일에는 셔틀이 다니지 않아요.</p>
       ) : (
         <>
@@ -536,7 +536,7 @@ function ShuttlePanel({ data, notices }: { data: Data; notices: Notice[] }) {
             <a href={today.schedule.source} target="_blank" rel="noreferrer">
               {today.schedule.label} 시간표
             </a>{" "}
-            · {today.schedule.until.slice(5).replace("-", ".")}까지 · 평일만
+            · {(today.schedule.serviceUntil ?? today.schedule.until).slice(5).replace("-", ".")}까지 · 평일만
           </p>
         </>
       )}

@@ -36,6 +36,7 @@ import { AutoPlan, SemesterMix } from "./AutoPlan";
 import {
   arrange,
   meetingText,
+  matchesCredits,
   handbook,
   offeredTerms,
   scheduleFor,
@@ -45,6 +46,7 @@ import {ChangeSection,SectionSelect,useSections} from "./SectionSelect";
 import { LiveCourseInfo, SyllabusButton } from "./Syllabus";
 import { Week } from "./TimePlan";
 import { PasteButton, ReviewPaste, TagChips } from "./ReviewTags";
+import { springSubjects } from "@/lib/spring-2027";
 import { InstructorReviews } from "./InstructorReviews";
 import { instructors, instructorOf, tagsFor, supportsTeachers } from "@/lib/instructors";
 import { videoInfo, type CourseTags } from "@/lib/course-tags";
@@ -183,7 +185,7 @@ export function Planner({
     close();
   }
   function matchSections(s: Semester) {
-    const schedule = scheduleFor(s.year, s.term, { mode: "practice" });
+    const schedule = scheduleFor(s.year, s.term, { mode: "practice", weekend: s.courses.some(c => /[토일]/.test(c.meeting?.time ?? "")) });
     if (!schedule) {
       fail(period(s) + "에 적용할 정규학기 분반 자료가 없습니다.");
       return;
@@ -199,7 +201,7 @@ export function Planner({
           ?.some(
             (x) =>
               x.section === m.section &&
-              x.credits === c.credits &&
+              matchesCredits(x, c.credits, m.section) &&
               x.time === m.time &&
               x.campus === m.campus,
           )
@@ -213,7 +215,7 @@ export function Planner({
       locked.set(c.code, m.section);
     }
     const rows = s.courses.filter((c) =>
-      schedule.index.get(c.code)?.some((x) => x.credits === c.credits),
+      schedule.index.get(c.code)?.some((x) => matchesCredits(x,c.credits,locked.get(c.code))),
     );
     const meetings = arrange(rows, schedule, locked);
     if (!meetings || rows.length === locked.size) {
@@ -801,7 +803,7 @@ export function Explore({
   const selectSection=(code:string,section="")=>setSections(prev=>({...prev,[code]:section}));
   function sectionProps(code:string,credits:number) {
     const choices=sectionChoices(schedule,code,s?.courses??[]);
-    const selected=choices.find(x=>x.meeting.section===sections[code] && !x.conflict && (credits<0||credits===x.credits));
+    const selected=choices.find(x=>x.meeting.section===sections[code] && !x.conflict && (credits<0||x.credits<0||credits===x.credits));
     return {choices,code,credits,selected:selected?.meeting,simulation:schedule?.simulation,term:schedule?.sourceTerm,unassigned:s?.courses.some(c=>!c.meeting)};
   }
   const selectedYear = Math.max(s?.year ?? 2027, 2027);
@@ -1219,7 +1221,7 @@ export function Explore({
             </select>
             {manualCode && <SectionSelect {...sectionProps(manualCode,manualCredits)} choose={choice=>{
               selectSection(manualCode,choice?.meeting.section);
-              if(choice)setManualCredits(choice.credits);
+              if(choice && choice.credits >= 0)setManualCredits(choice.credits);
             }}/>}
             <Button>계획에 추가</Button>
             {message && (
@@ -1233,6 +1235,7 @@ export function Explore({
       <div className="panel results">
         {rows.slice(0, limit).map(({ c, reason, seen, hit }) => {
           const included = s?.courses.some((x) => x.code === c.code);
+          const creditYear = springSubjects.get(c.code)?.creditYear;
           const options=s && !included ? sectionProps(c.code,c.credits) : undefined;
           const ref = reference(c.code);
           const opened = [...offeredTerms(c.code)]
@@ -1254,7 +1257,7 @@ export function Explore({
                   {hit && !c.department && hit.group
                     ? hit.group
                     : disciplines(c)}{" "}
-                  · {c.credits < 0 ? "학점 확인" : c.credits + "학점"} ·{" "}
+                  · {c.credits < 0 ? "학점 확인" : c.credits + "학점" + (creditYear ? " (요람 기준)" : "")} ·{" "}
                   {ref?.review || !program
                     ? "인정 확인 필요"
                     : c.category === "미분류"
@@ -1327,7 +1330,7 @@ export function Explore({
                   aria-label={c.name + (included ? " 추가됨" : " 추가")}
                   onClick={() =>
                     hit
-                      ? pickSubject({...c,credits:options?.choices.find(x=>x.meeting===options.selected)?.credits??c.credits})
+                      ? pickSubject(c)
                       : save(
                           replace(d, {
                             ...p,

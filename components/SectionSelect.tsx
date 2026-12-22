@@ -2,7 +2,7 @@
 import {useMemo,useState} from "react";
 import {type Course, type Semester} from "@/lib/types";
 import {normalCode} from "@/lib/import";
-import {offeredTerms,scheduleFor,sectionChoices,type Meeting} from "@/lib/timetable";
+import {plannedSection,offeredTerms,scheduleFor,sectionChoices,type Meeting} from "@/lib/timetable";
 import {useNoticeFeed} from "./TimePlan";
 import {modeLabel,sectionMode} from "@/lib/course-tags";
 import {instructorOf} from "@/lib/instructors";
@@ -12,7 +12,7 @@ import "./section-select.css";
 export function useSections(term?: Pick<Semester,"year"|"term">,actualOnly=false) {
   const {rows} = useNoticeFeed();
   const year=term?.year, name=term?.term;
-  return useMemo(()=>year && name ? scheduleFor(year,name,{mode:actualOnly?"only":"practice",notices:rows}) : undefined,[year,name,actualOnly,rows]);
+  return useMemo(()=>year && name ? scheduleFor(year,name,{mode:actualOnly?"only":"practice",notices:rows,weekend:true}) : undefined,[year,name,actualOnly,rows]);
 }
 
 type Choices = ReturnType<typeof sectionChoices>;
@@ -30,8 +30,8 @@ export function SectionSelect({choices,code,credits,selected,choose,simulation,t
   if (!choices.length && !selected)
     return <small className="section-empty muted">{emptyNote(code,term)}</small>;
   const first=choices[0]?.meeting;
-  const available=choices.filter(x=>!x.conflict && (credits<0 || x.credits===credits));
-  const label=(m:Meeting)=>{const mode=sectionMode(m.sourceTerm,m.section);return m.section+(instructorOf(m) ? " · "+instructorOf(m) : "")+" · "+m.time+" · "+m.campus+(mode&&mode!=="A1"?" · "+modeLabel[mode]:"");};
+  const available=choices.filter(x=>!x.conflict && (credits<0 || x.credits<0 || x.credits===credits));
+  const label=(m:Meeting)=>{const mode=sectionMode(m.sourceTerm,m.section);const row=plannedSection(m);return m.section+(instructorOf(m) ? " · "+instructorOf(m) : "")+" · "+m.time+" · "+m.campus+(row?.creditYear ? " · 요람 "+row.credits+"학점" : "")+(row?.conflict ? " · 출처 불일치" : "")+(mode&&mode!=="A1"?" · "+modeLabel[mode]:"");};
   return <label className="section-choice">
     <span>분반 선택 · {simulation && first ? first.sourceTerm+" 기준 모의" : first?.source ?? "해당 학기"} · {available.length}/{choices.length}개 선택 가능</span>
     <select aria-label={code+" 분반 선택"} value={selected?.section ?? ""} onChange={e=>{
@@ -41,10 +41,15 @@ export function SectionSelect({choices,code,credits,selected,choose,simulation,t
       <option value="">분반 미지정</option>
       {selected && !choices.some(x=>x.meeting.section===selected.section) && <option value={selected.section}>{label(selected)} · 저장된 분반</option>}
       {choices.map(x=><option key={x.meeting.section} value={x.meeting.section} disabled={!available.includes(x)}>
-        {label(x.meeting)}{credits!==x.credits ? " · "+x.credits+"학점" : ""}{x.conflict ? " · "+x.conflict+" 겹침" : credits>=0 && credits!==x.credits ? " · 학점 불일치" : ""}
+        {label(x.meeting)}{x.credits < 0 ? " · 학점 직접 입력" : credits!==x.credits ? " · "+x.credits+"학점" : ""}{x.conflict ? " · "+x.conflict+" 겹침" : credits>=0 && x.credits>=0 && credits!==x.credits ? " · 학점 불일치" : ""}
       </option>)}
     </select>
     {selected && <small>{selected.time} · {selected.campus} · {selected.sourceTerm} {selected.source}</small>}
+    {selected && plannedSection(selected)?.manual && <small className="warning">
+      {plannedSection(selected)?.conflict && "출처별 시간이 다릅니다. "}
+      {selected.time.includes(":") && "시간표는 해당 시간에 걸치는 교시를 모두 표시합니다. "}
+      {plannedSection(selected)?.credits == null && "학점을 직접 확인해 입력하세요."}
+    </small>}
     {unassigned && <small className="warning">미배정 과목은 시간 검사에서 제외됩니다.</small>}
   </label>
 }
@@ -56,7 +61,7 @@ export function CourseSection({c,others,change}:{
   const code=normalCode(c.code);
   const choices=sectionChoices(schedule,code,others.filter(x=>x.year===c.year && x.term===c.term && x.id!==c.id));
   return <SectionSelect choices={choices} code={code} credits={c.credits} selected={c.meeting}
-    choose={x=>change({meeting:x?.meeting,credits:x?.credits??c.credits})}/>;
+    choose={x=>change({meeting:x?.meeting,credits:x && x.credits>=0 ? x.credits : c.credits})}/>;
 }
 
 export function ChangeSection({s,c,apply}:{s:Semester;c:Course;apply:(m?:Meeting)=>void}) {
@@ -64,7 +69,7 @@ export function ChangeSection({s,c,apply}:{s:Semester;c:Course;apply:(m?:Meeting
   const [selected,set]=useState(c.meeting);
   const others=s.courses.filter(x=>x.id!==c.id);
   const choices=sectionChoices(schedule,c.code,others);
-  const current=choices.find(x=>x.meeting.section===selected?.section && x.meeting.sourceTerm===selected?.sourceTerm && x.meeting.time===selected?.time && x.meeting.campus===selected?.campus && x.credits===c.credits && !x.conflict);
+  const current=choices.find(x=>x.meeting.section===selected?.section && x.meeting.sourceTerm===selected?.sourceTerm && x.meeting.time===selected?.time && x.meeting.campus===selected?.campus && (x.credits<0 || x.credits===c.credits) && !x.conflict);
   return <div className="stack">
     <strong>{s.year}년 {s.term} · {c.name}</strong>
     <SyllabusButton code={c.code}/>

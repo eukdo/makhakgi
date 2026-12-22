@@ -89,7 +89,7 @@ export function CourseInfo({
                         "반 " +
                         s.time +
                         " " +
-                        s.campus + (s.credits === null ? " · 학점 미확인" : "") + (s.conflict ? " · 출처 불일치" : ""),
+                        s.campus + (s.credits === null ? " · 학점 직접 입력" : s.creditYear ? " · 요람 "+s.credits+"학점" : "") + (s.conflict ? " · 출처 불일치" : ""),
                     )
                     .join(" · ")}
                   {o.sections.length > 6 &&

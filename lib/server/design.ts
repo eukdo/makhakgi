@@ -5,6 +5,7 @@ import {
   arrange,
   bestArrangements,
   heavy,
+  matchesCredits,
   scheduleFor,
   type Arrangement,
   timetablePool,
@@ -212,8 +213,7 @@ export function design(d: Data, opt: Options, extra: DesignExtra = {}) {
             .get(c.code)
             ?.some(
               (x) =>
-                x.credits === c.credits &&
-                (!locked.has(c.code) || x.section === locked.get(c.code)),
+                matchesCredits(x, c.credits, locked.get(c.code)),
             )
         )
           throw new Error(
