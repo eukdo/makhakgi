@@ -166,7 +166,7 @@ describe("graduation checklist", () => {
     expect(steps.find((s) => s.id === "design")?.auto).toBe(true);
     expect(steps.find((s) => s.id === "credits")?.auto).toBe(false);
     expect(steps.find((s) => s.id === "apply")?.when).toContain(
-      "2026년 9~11월",
+      "2027년 1월 5일 17:00",
     );
     expect(schedule("2027-08").lastTerm).toBe("2027년 1학기");
   });

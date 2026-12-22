@@ -577,6 +577,39 @@ nav .nav-group:first-child {
 }
 
 /* 학식 */
+.meal-corners {
+  display: grid;
+  gap: 12px;
+  max-height: 340px;
+  overflow-y: auto;
+  margin: 0;
+}
+.meal-corners dt {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.meal-corners dd {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 3px 0;
+  font-size: 14px;
+}
+.meal-corners dd small {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.meal-hours {
+  font-size: 13px;
+  color: var(--muted);
+}
+.meal-hours p {
+  white-space: pre-line;
+  margin-top: 6px;
+}
 .meal-images {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

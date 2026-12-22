@@ -65,6 +65,33 @@ describe("notice feed", () => {
     });
   });
 
+  it("does not read an activity or work period as a deadline", () => {
+    // 944798 (IDH) and 944832 (메이커스페이스), both closed in mid December.
+    expect(
+      extractDates(
+        "휴학생 포함) 2. 활동기간 및 지원내용 가. 활동기간: 2027년 1월 1일 ~ 12월 31일 (1년간) 3. 신청기간: 2026년 12월 1일(화) ~ 12월 15일(화)",
+        "2026-12-04 11:11",
+      ).filter((d) => d.kind === "마감").map((d) => d.date),
+    ).toEqual(["2026-12-15"]);
+    expect(
+      extractDates(
+        "모집 ■ 근로 기간: 2026. 12. 21.(월) ~ 2027. 2. 26.(금) ■ 지원 마감: 2026. 12. 14.(월) 23:59까지",
+        "2026-12-09 00:00",
+      ).filter((d) => d.kind === "마감").map((d) => d.date),
+    ).toEqual(["2026-12-14"]);
+  });
+
+  it("reads the end of the grade correction period, not of the exams", () => {
+    // 945058
+    const dates = extractDates(
+      "가. 기말고사: 2026. 12. 15.(화) ~ 12. 21.(월) 나. 성적확인 및 정정: 2026. 12. 29.(화) ~ 2027. 1. 4.(월) 다. 성적등재: 2027. 1. 6.(수) 15:00 부터",
+      "2026-12-21 11:15",
+    );
+    expect(dates.filter((d) => d.kind === "마감").map((d) => d.date)).toEqual([
+      "2027-01-04",
+    ]);
+  });
+
   it("lists upcoming deadlines soonest first within the window", () => {
     const notices = parseNoticeRss(rss).map(withDates);
     const list = upcoming(notices, "2026-12-20", 30);

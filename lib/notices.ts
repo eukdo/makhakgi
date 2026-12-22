@@ -120,6 +120,12 @@ const DEADLINE =
   /마감|까지|기한|신청\s*기간|접수\s*기간|납부\s*기간|등록\s*기간|모집\s*기간|공모\s*기간|지원\s*기간|제출/;
 // Words that make a period an application window rather than an event.
 const APPLY = /신청|접수|모집|지원|제출|납부|등록|변경/;
+// A labelled period that is not an application window ("활동기간: A ~ B"), and
+// 성적 정정, which is one even without the usual words. Both must sit right
+// before the range they name.
+const NOT_APPLY =
+  /(활동|근로|근무|교육|연수|운영|운행|파견|계약|수업|이용|인턴)\s*(기간|일정)\s*[\])]?\s*[:：]?\s*$/;
+const CORRECTION = /(정정|이의\s*신청)\s*(기간)?\s*[:：]?\s*$/;
 const EVENT = /일시|일정|행사|개최|시행|점검|시험|설명회|특강|발표/;
 const DATE =
   /(?<![\d.])(?:(20\d\d)\s*(?:[./-]|년)\s*)?(\d{1,2})\s*(?:[./]|월)\s*(\d{1,2})\s*(?:일|\.)?(?:\s*\([월화수목금토일]\))?/g;
@@ -180,8 +186,13 @@ export function extractDates(text: string, published: string): DateMention[] {
       after;
     // "(~1/18)" in a title: an open-ended period that ends that day.
     const tilde = !endsRange && tildeLead;
-    const kind: DateMention["kind"] | null =
-      tilde || DEADLINE.test(window) || (endsRange && APPLY.test(window))
+    const label =
+      endsRange && prev
+        ? text.slice(Math.max(0, prev.index! - 40), prev.index!)
+        : "";
+    const kind: DateMention["kind"] | null = NOT_APPLY.test(label)
+      ? "일정"
+      : tilde || CORRECTION.test(label) || DEADLINE.test(window) || (endsRange && APPLY.test(window))
         ? "마감"
         : endsRange || EVENT.test(window)
           ? "일정"

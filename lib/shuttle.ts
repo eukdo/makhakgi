@@ -70,9 +70,8 @@ const winterHolidays = new Set(["2026-12-25", "2027-01-01", "2027-02-08", "2027-
  * service on Saturdays, Sundays or public holidays.
  * 2026-2학기: https://www.yonsei.ac.kr/bbs/sc/58/943967/artclView.do
  * 2026 겨울방학: https://www.yonsei.ac.kr/bbs/sc/58/945030/artclView.do — the
- * web table lists 07:30·11:00·12:30·17:30 without a clean direction split
- * (the summer one had the same four); assumed the same from both campuses.
- * 17:30 from 국제 stops only at 연세대 정문.
+ * midday trip leaves 신촌 at 11:00 and 국제 at 12:30 (table and hwp checked
+ * 2026-12-22). 17:30 from 국제 stops only at 연세대 정문.
  */
 export const SHUTTLES: ShuttleSchedule[] = [
   {
@@ -104,8 +103,8 @@ export const SHUTTLES: ShuttleSchedule[] = [
     source: "https://www.yonsei.ac.kr/bbs/sc/58/945030/artclView.do",
     note: "국제 17:30 출발은 연세대 정문에만 내려요. 방학엔 포털에서 좌석 예약이 필요해요.",
     departures: {
-      신촌: ["07:30", "11:00", "12:30", "17:30"],
-      국제: ["07:30", "11:00", "12:30", "17:30"],
+      신촌: ["07:30", "11:00", "17:30"],
+      국제: ["07:30", "12:30", "17:30"],
     },
   },
   {

@@ -106,10 +106,20 @@ export function searchSubjects(
   if (year >= 2027) {
     const known = new Map(catalog.map(c => [c.code, c]));
     const results = new Map<string, Hit>();
+    const former = new Map(directory().map((i) => [i.code, i.names]));
     for (const { code, title, credits } of springSubjects.values()) {
       const name = normalizeTitle(title);
-      const score = !q ? 1 : code === q ? 8 : name === q ? 7 : code.startsWith(q) ? 6 :
+      let score = !q ? 1 : code === q ? 8 : name === q ? 7 : code.startsWith(q) ? 6 :
         name.startsWith(q) ? 5 : code.includes(q) ? 3 : name.includes(q) ? 2 : 0;
+      // Names from earlier bulletins ("기초인공지능" → 머신러닝) rank last.
+      let alias: string | undefined;
+      if (!score)
+        for (const [n, old] of former.get(code) ?? [])
+          if (n.includes(q)) {
+            score = n === q ? 1.5 : 1;
+            alias = old;
+            if (n === q) break;
+          }
       if (!score || (results.get(code)?.score ?? 0) >= score) continue;
       const base = known.get(code);
       const c: Subject = {
@@ -118,7 +128,7 @@ export function searchSubjects(
         category: base?.category ?? suggestedCategory(title, year, code),
         area: base?.area ?? areaFor(title, year, code),
       };
-      results.set(code, { c, score, key: code });
+      results.set(code, { c, score, key: code, alias });
     }
     return [...results.values()].sort((a,b) => b.score-a.score || a.key.localeCompare(b.key));
   }

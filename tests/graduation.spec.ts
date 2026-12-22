@@ -169,7 +169,7 @@ test("졸업 체크리스트, 장학금 필터, 취업·진로", async ({ page }
   await expect(
     page.getByText("전기전자종합설계 2026년 2학기 · 이수 중"),
   ).toBeVisible();
-  await expect(page.getByText(/2026년 9~11월/)).toBeVisible();
+  await expect(page.getByText(/2027년 1월 5일 17:00/)).toBeVisible();
   await page
     .getByRole("button", { name: "졸업예비사정 확인 완료로 표시" })
     .click();

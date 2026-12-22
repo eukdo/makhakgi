@@ -1,18 +1,10 @@
 // A private iCalendar (.ics) feed of the week's classes and notice deadlines,
 // for Google Calendar or the iPhone Calendar app to subscribe to.
-import { weekClasses, type ClassBlock } from "./today";
+import { termRange, weekClasses, type ClassBlock } from "./today";
 import { seoulToday, upcoming, type Notice } from "./notices";
 import type { Data } from "./types";
 
-/**
- * Approximate class weeks per semester (Yonsei 개강 3월 초 / 9월 1일,
- * 종강 6월·12월 셋째 주). Recurring classes stop after the last date.
- */
-export function termRange(year: number, term: string) {
-  return term === "1학기"
-    ? { start: `${year}-03-02`, end: `${year}-06-21` }
-    : { start: `${year}-09-01`, end: `${year}-12-21` };
-}
+export { termRange };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const compact = (date: string) => date.replace(/-/g, "");

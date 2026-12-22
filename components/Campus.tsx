@@ -52,6 +52,8 @@ import {
 } from "@/lib/shuttle";
 import { MENU_LINKS } from "@/lib/meals";
 import { useWeeklyMenu } from "@/lib/use-meals";
+import { hallsOn } from "@/lib/campus-menu";
+import { useCampusMenu } from "@/lib/use-campus-menu";
 import { useRooms } from "@/lib/rooms";
 import { activePlan, upcoming as upcomingTerms } from "@/lib/academic";
 import {
@@ -555,6 +557,68 @@ function ShuttlePanel({ data, notices }: { data: Data; notices: Notice[] }) {
   );
 }
 
+const HALL_KEY = "makhakgi.hall";
+
+function CampusMeals() {
+  const today = seoulToday(useNow());
+  const { menu, error } = useCampusMenu(today);
+  const [hall, setHall] = useState("맛나샘");
+  useEffect(() => setHall(localStorage.getItem(HALL_KEY) ?? "맛나샘"), []);
+  if (error) return <p className="muted">{error}</p>;
+  if (!menu)
+    return (
+      <div className="skeleton-lines" aria-label="불러오는 중">
+        <div />
+        <div />
+      </div>
+    );
+  const halls = hallsOn(menu, today) ?? [];
+  const shown = halls.find((h) => h.name === hall) ?? halls[0];
+  if (!shown) return <p className="muted">오늘 올라온 교내 식당 메뉴가 없어요.</p>;
+  return (
+    <>
+      <div className="chips" role="group" aria-label="교내 식당">
+        {halls.map((h) => (
+          <button
+            key={h.campus + h.name}
+            aria-pressed={h === shown}
+            onClick={() => {
+              setHall(h.name);
+              localStorage.setItem(HALL_KEY, h.name);
+            }}
+          >
+            {h.name}
+            {h.campus !== "신촌" && " · " + h.campus}
+          </button>
+        ))}
+      </div>
+      {shown.corners.length ? (
+        <dl className="meal-corners">
+          {shown.corners.map((c, i) => (
+            <div key={c.name + i}>
+              <dt>{c.name}</dt>
+              {c.items.map((m, j) => (
+                <dd key={j}>
+                  <span>{m.name}</span>
+                  {m.price && <small>{m.price}</small>}
+                </dd>
+              ))}
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="muted">오늘은 올라온 메뉴가 없어요. 쉬는 날일 수 있어요.</p>
+      )}
+      {shown.hours && (
+        <details className="meal-hours">
+          <summary>운영시간</summary>
+          <p>{shown.hours}</p>
+        </details>
+      )}
+    </>
+  );
+}
+
 function MealsPanel() {
   const { menu, error, loading } = useWeeklyMenu();
   return (
@@ -569,6 +633,7 @@ function MealsPanel() {
           교내 식당 메뉴 <ExternalLink size={13} />
         </a>
       </Head>
+      <CampusMeals />
       {menu ? (
         <>
           <a

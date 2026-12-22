@@ -71,7 +71,7 @@ test("기본 설정으로 2027년 1학기 예정 분반과 2학기 미확인 상
     d.getByText(/해당 학기 개설 예정 분반 · 시간 겹침 없음/),
   ).toBeVisible();
   await expect(
-    d.getByText(/2027-2학기 · 분반 자료 없음/),
+    d.getByText(/2027년 2학기 · 편람 미확보로 개설·시간 미확인/),
   ).toBeVisible();
   await d.getByText("새 계획으로 저장").click();
   await page.reload();
